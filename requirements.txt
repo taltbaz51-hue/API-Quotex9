@@ -1,4 +1,6 @@
+
 fastapi==0.115.0
 uvicorn[standard]==0.32.0
-pydantic==2.9.2
-websockets==13.1
+pydantic[email]>=2.9.2,<3.0.0
+email-validator>=2.2.0
+git+https://github.com/cleitonleonel/pyquotex.git
