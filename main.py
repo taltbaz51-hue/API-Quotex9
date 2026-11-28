@@ -1,317 +1,284 @@
+
 import asyncio
-import json
+import hashlib
 import os
-from typing import Dict, List, Set
+import secrets
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
 
-import websockets
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, EmailStr
 
-app = FastAPI(title="Oscar MF AI — Execution Server")
+from pyquotex.stable_api import Quotex
 
-ALLOWED_ORIGIN = os.getenv("ALLOWED_ORIGIN", "*").strip() or "*"
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[ALLOWED_ORIGIN] if ALLOWED_ORIGIN != "*" else ["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+APP_NAME = "SHIBL"
+SESSION_TTL = int(os.getenv("SESSION_TTL", "43200"))
+MAX_STAKE = float(os.getenv("MAX_STAKE", "5"))
+MIN_STAKE = float(os.getenv("MIN_STAKE", "1"))
+SESSION_ROOT = Path(os.getenv("SESSION_ROOT", "/tmp/shibl_sessions"))
+SESSION_ROOT.mkdir(parents=True, exist_ok=True)
+
+app = FastAPI(
+    title="SHIBL API",
+    version="1.0.0",
+    description="SHIBL demo-only Quotex connection server",
 )
 
-DERIV_APP_ID = os.getenv("DERIV_APP_ID", "1089").strip()
-BROKER_DEMO_TOKEN = os.getenv("BROKER_DEMO_TOKEN", "").strip()
-BROKER_TOKEN = os.getenv("BROKER_TOKEN", "").strip()
-DEFAULT_STAKE = float(os.getenv("DEFAULT_STAKE", "10"))
-WEEKEND_SYNTHETIC_FALLBACK = os.getenv("WEEKEND_SYNTHETIC_FALLBACK", "true").lower() == "true"
+origins = [
+    item.strip()
+    for item in os.getenv("CORS_ORIGINS", "*").split(",")
+    if item.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=origins != ["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
-DERIV_WS_URL = f"wss://ws.derivws.com/websockets/v3?app_id={DERIV_APP_ID}"
+@dataclass
+class UserSession:
+    token: str
+    client: object
+    mode: str = "DEMO"
+    created_at: float = field(default_factory=time.time)
+    last_seen: float = field(default_factory=time.time)
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
-PAIR_MAP: Dict[str, str] = {
-    "EUR/USD": "frxEURUSD",
-    "GBP/USD": "frxGBPUSD",
-    "XAU/USD": "frxXAUUSD",
-    "USD/JPY": "frxUSDJPY",
-    "EUR/JPY": "frxEURJPY",
-    "AUD/USD": "frxAUDUSD",
-}
-
-SYNTHETIC_MAP: Dict[str, str] = {
-    "EUR/USD": "R_100",
-    "GBP/USD": "R_75",
-    "XAU/USD": "R_50",
-    "USD/JPY": "R_25",
-    "EUR/JPY": "R_10",
-    "AUD/USD": "1HZ100V",
-}
-
-active_clients: Set[WebSocket] = set()
-state = {
-    "accountMode": "DEMO",
-    "connected": False,
-    "loginid": "—",
-    "currency": "USD",
-    "balance": 0.0,
-    "profit": 0.0,
-    "lastOrder": "بانتظار إشارة التنفيذ",
-}
+sessions: dict[str, UserSession] = {}
+sessions_lock = asyncio.Lock()
 
 
-class ConnectRequest(BaseModel):
-    accountMode: str = "DEMO"
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=256)
 
 
-class CommandRequest(BaseModel):
-    type: str
-    pair: str = ""
-    direction: str = ""
-    accountMode: str = "DEMO"
-    riskPercent: float = 0.0
-    strategies: List[str] = []
-    copyMultiplier: str = "1x"
+class TradeRequest(BaseModel):
+    asset: str = Field(min_length=3, max_length=30)
+    direction: str
+    amount: float = Field(gt=0)
+    duration: int = Field(gt=0, le=3600)
 
 
-def get_token(mode: str) -> str:
-    return BROKER_DEMO_TOKEN if mode == "DEMO" else BROKER_TOKEN
+def safe_error(exc: Exception) -> str:
+    # لا نعيد تفاصيل الاستثناء التي قد تحتوي بيانات حساسة.
+    name = type(exc).__name__
+    if name in {"TimeoutError", "ConnectionError"}:
+        return "تعذر الاتصال بالمنصة. حاول مرة أخرى."
+    return "فشل تنفيذ الطلب. تحقق من الاتصال والإعدادات."
 
 
-async def broadcast(payload: dict) -> None:
-    data = json.dumps(payload)
-    stale = []
-    for ws in active_clients:
+def get_token(authorization: Optional[str]) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "يلزم تسجيل الدخول")
+    token = authorization.split(" ", 1)[1].strip()
+    if not token:
+        raise HTTPException(401, "رمز الجلسة غير صالح")
+    return token
+
+
+async def get_session(authorization: Optional[str]) -> UserSession:
+    token = get_token(authorization)
+    async with sessions_lock:
+        session = sessions.get(token)
+        if not session:
+            raise HTTPException(401, "الجلسة غير موجودة أو انتهت")
+        if time.time() - session.last_seen > SESSION_TTL:
+            sessions.pop(token, None)
+            try:
+                await session.client.close()
+            except Exception:
+                pass
+            raise HTTPException(401, "انتهت الجلسة، سجل الدخول مجدداً")
+        session.last_seen = time.time()
+        return session
+
+
+async def close_session(token: str):
+    async with sessions_lock:
+        session = sessions.pop(token, None)
+    if session:
         try:
-            await ws.send_text(data)
+            await session.client.close()
         except Exception:
-            stale.append(ws)
-    for ws in stale:
-        active_clients.discard(ws)
-
-
-async def deriv_authorize_and_balance(token: str) -> dict:
-    if not token:
-        return {"connected": False, "balance": 0.0, "currency": "USD", "loginid": "—"}
-
-    async with websockets.connect(DERIV_WS_URL, ping_interval=20, ping_timeout=20) as ws:
-        await ws.send(json.dumps({"authorize": token}))
-        auth_resp = json.loads(await ws.recv())
-        if "error" in auth_resp:
-            raise RuntimeError(auth_resp["error"].get("message", "Authorization failed"))
-
-        auth = auth_resp.get("authorize", {})
-        return {
-            "connected": True,
-            "balance": float(auth.get("balance", 0.0)),
-            "currency": auth.get("currency", "USD"),
-            "loginid": auth.get("loginid", "—"),
-        }
-
-
-async def place_deriv_contract(ws, symbol: str, contract_type: str, stake: float, currency: str) -> dict:
-    await ws.send(json.dumps({
-        "proposal": 1,
-        "amount": stake,
-        "basis": "stake",
-        "contract_type": contract_type,
-        "currency": currency,
-        "duration": 60,
-        "duration_unit": "s",
-        "symbol": symbol,
-    }))
-    prop_resp = json.loads(await ws.recv())
-    if "error" in prop_resp:
-        return {"error": prop_resp["error"]}
-
-    proposal_id = prop_resp["proposal"]["id"]
-    await ws.send(json.dumps({"buy": proposal_id, "price": stake}))
-    buy_resp = json.loads(await ws.recv())
-    if "error" in buy_resp:
-        return {"error": buy_resp["error"]}
-
-    return {"buy": buy_resp["buy"]}
-
-
-async def execute_deriv_trade_task(cmd: CommandRequest) -> None:
-    mode = "REAL" if cmd.accountMode == "REAL" else "DEMO"
-    token = get_token(mode)
-    if not token:
-        await broadcast({
-            "type": "TRADE_RESULT",
-            "pair": cmd.pair or "EUR/USD",
-            "direction": cmd.direction or "BUY",
-            "status": "LOSS",
-            "profit": 0.0,
-            "accountMode": mode,
-            "note": "Token missing on server",
-        })
-        return
-
-    contract_type = "CALL" if cmd.direction.upper() == "BUY" else "PUT"
-    symbol = PAIR_MAP.get(cmd.pair, "R_100")
-
-    try:
-        async with websockets.connect(DERIV_WS_URL, ping_interval=20, ping_timeout=20) as ws:
-            await ws.send(json.dumps({"authorize": token}))
-            auth_resp = json.loads(await ws.recv())
-            if "error" in auth_resp:
-                return
-
-            auth = auth_resp.get("authorize", {})
-            balance = float(auth.get("balance", 0.0))
-            currency = auth.get("currency", "USD")
-
-            # حساب مبلغ الصفقة من نسبة المخاطرة أو القيمة الافتراضية
-            if cmd.riskPercent > 0 and balance > 0:
-                stake = max(1.0, round(balance * (cmd.riskPercent / 100.0), 2))
-            else:
-                stake = max(1.0, DEFAULT_STAKE)
-
-            res = await place_deriv_contract(ws, symbol, contract_type, stake, currency)
-
-            # في عطلة نهاية الأسبوع أسواق الفوركس مغلقة، تحويل تلقائي للمؤشرات المستمرة 24/7 إن فُعل الخيار
-            if "error" in res and WEEKEND_SYNTHETIC_FALLBACK:
-                err_code = res["error"].get("code", "")
-                if err_code in ("MarketIsClosed", "InvalidSymbol"):
-                    fallback_symbol = SYNTHETIC_MAP.get(cmd.pair, "R_100")
-                    res = await place_deriv_contract(ws, fallback_symbol, contract_type, stake, currency)
-                    symbol = fallback_symbol
-
-            if "error" in res:
-                state["lastOrder"] = f"رفض التنفيذ: {res['error'].get('message', '')}"
-                return
-
-            contract_id = res["buy"]["contract_id"]
-            state["lastOrder"] = f"صفقة نشطة #{contract_id} على {symbol}"
-
-            # مراقبة العقد حتى انتهاء مدته (60 ثانية)
-            await ws.send(json.dumps({
-                "proposal_open_contract": 1,
-                "contract_id": contract_id,
-                "subscribe": 1,
-            }))
-
-            while True:
-                msg = json.loads(await ws.recv())
-                poc = msg.get("proposal_open_contract")
-                if not poc:
-                    continue
-                if poc.get("is_sold") == 1:
-                    trade_profit = float(poc.get("profit", 0.0))
-                    is_win = trade_profit > 0
-                    state["profit"] = round(state["profit"] + trade_profit, 2)
-                    state["balance"] = round(balance + trade_profit, 2)
-                    state["lastOrder"] = f"انتهت #{contract_id}: {'WIN' if is_win else 'LOSS'} ({trade_profit:+.2f})"
-
-                    await broadcast({
-                        "type": "TRADE_RESULT",
-                        "pair": f"{cmd.pair} ({symbol})",
-                        "direction": cmd.direction,
-                        "status": "WIN" if is_win else "LOSS",
-                        "profit": abs(trade_profit),
-                        "accountMode": mode,
-                        "note": f"Contract #{contract_id}",
-                    })
-                    await broadcast({
-                        "type": "ACCOUNT_SYNC",
-                        "accountMode": mode,
-                        "balance": state["balance"],
-                        "profit": state["profit"],
-                    })
-                    break
-    except Exception as exc:
-        state["lastOrder"] = f"خطأ اتصال: {exc}"
+            pass
 
 
 @app.get("/")
-async def health_check():
-    return {"status": "ok", "service": "Oscar MF AI Server", "accountMode": state["accountMode"]}
+async def home():
+    return {
+        "app": APP_NAME,
+        "status": "online",
+        "mode": "DEMO_ONLY",
+        "message": "SHIBL server is running",
+    }
 
 
-@app.post("/api/connect")
-async def api_connect(req: ConnectRequest, request: Request):
-    mode = "REAL" if req.accountMode == "REAL" else "DEMO"
-    state["accountMode"] = mode
-    token = get_token(mode)
+@app.get("/health")
+async def health():
+    return {"ok": True, "app": APP_NAME, "mode": "DEMO_ONLY"}
 
+
+@app.post("/api/login")
+async def login(data: LoginRequest):
+    # لا نقبل وضع REAL في هذا الإصدار.
+    token = secrets.token_urlsafe(36)
+    user_folder = hashlib.sha256(token.encode()).hexdigest()
+    user_root = SESSION_ROOT / user_folder
+    user_root.mkdir(parents=True, exist_ok=True)
+
+    client = None
     try:
-        info = await deriv_authorize_and_balance(token)
-        state["connected"] = info["connected"]
-        state["balance"] = info["balance"]
-        state["currency"] = info["currency"]
-        state["loginid"] = info["loginid"]
-    except Exception as exc:
-        state["connected"] = False
-        state["balance"] = 0.0
-        state["lastOrder"] = str(exc)
+        client = Quotex(
+            email=str(data.email),
+            password=data.password,
+            lang="en",
+            root_path=str(user_root),
+            user_data_dir=str(user_root / "browser"),
+        )
 
-    host = request.headers.get("host", "")
-    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
-    stream_url = f"{scheme}://{host}/platform" if host else ""
+        # إجبار المكتبة على حساب التدريب قبل بدء الاتصال.
+        client.account_is_demo = 1
+        connected, reason = await asyncio.wait_for(
+            client.connect(), timeout=45
+        )
+
+        if not connected:
+            await client.close()
+            raise HTTPException(
+                status_code=502,
+                detail="تعذر الاتصال بحساب Quotex التجريبي. تحقق من البيانات أو رمز التحقق.",
+            )
+
+        # تأكيد أن وضع الحساب المطلوب هو DEMO.
+        client.account_is_demo = 1
+
+        session = UserSession(token=token, client=client)
+        async with sessions_lock:
+            sessions[token] = session
+
+        balance = None
+        try:
+            balance = await client.get_balance()
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "app": APP_NAME,
+            "connected": True,
+            "mode": "DEMO",
+            "sessionToken": token,
+            "balance": balance,
+            "message": "تم الاتصال بالحساب التجريبي",
+        }
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if client:
+            try:
+                await client.close()
+            except Exception:
+                pass
+        raise HTTPException(502, safe_error(exc))
+
+
+@app.get("/api/account")
+async def account(authorization: Optional[str] = Header(default=None)):
+    session = await get_session(authorization)
+    async with session.lock:
+        try:
+            balance = await session.client.get_balance()
+        except Exception as exc:
+            raise HTTPException(502, safe_error(exc))
 
     return {
-        "connected": state["connected"],
-        "accountMode": state["accountMode"],
-        "balance": state["balance"],
-        "profit": state["profit"],
-        "loginid": state["loginid"],
-        "streamUrl": stream_url,
+        "ok": True,
+        "connected": True,
+        "mode": "DEMO",
+        "balance": balance,
     }
 
 
 @app.post("/api/command")
-async def api_command(cmd: CommandRequest):
-    if cmd.type == "SWITCH_ACCOUNT":
-        mode = "REAL" if cmd.accountMode == "REAL" else "DEMO"
-        state["accountMode"] = mode
-        token = get_token(mode)
+async def command(
+    data: TradeRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    session = await get_session(authorization)
+
+    asset = data.asset.strip().upper()
+    direction = data.direction.strip().lower()
+
+    if direction not in {"call", "put"}:
+        raise HTTPException(400, "الاتجاه يجب أن يكون call أو put")
+
+    if not asset.replace("_", "").isalnum():
+        raise HTTPException(400, "رمز الأصل غير صالح")
+
+    if not MIN_STAKE <= data.amount <= MAX_STAKE:
+        raise HTTPException(
+            400,
+            f"قيمة الصفقة يجب أن تكون بين {MIN_STAKE} و {MAX_STAKE}",
+        )
+
+    # لا يوجد مسار للتداول الحقيقي في هذا السيرفر.
+    if session.mode != "DEMO" or getattr(
+        session.client, "account_is_demo", 1
+    ) != 1:
+        raise HTTPException(403, "هذا السيرفر يسمح بالتداول التجريبي فقط")
+
+    async with session.lock:
         try:
-            info = await deriv_authorize_and_balance(token)
-            state["connected"] = info["connected"]
-            state["balance"] = info["balance"]
-            state["loginid"] = info["loginid"]
+            # لا نغيّر الأصل تلقائياً إذا فشل.
+            success, result = await session.client.buy(
+                data.amount,
+                asset,
+                direction,
+                data.duration,
+            )
+        except Exception as exc:
+            raise HTTPException(502, safe_error(exc))
+
+    if not success:
+        raise HTTPException(
+            502,
+            "لم تؤكد المنصة قبول الأمر. لم يتم تحويله إلى أصل آخر.",
+        )
+
+    return {
+        "ok": True,
+        "mode": "DEMO",
+        "accepted": True,
+        "asset": asset,
+        "direction": direction,
+        "amount": data.amount,
+        "duration": data.duration,
+        "result": result if isinstance(result, (str, int, float, bool, dict, list)) else str(result),
+        "message": "أرسلت المنصة تأكيد قبول الأمر، وهذا لا يعني أن الصفقة انتهت أو ربحت.",
+    }
+
+
+@app.post("/api/logout")
+async def logout(authorization: Optional[str] = Header(default=None)):
+    token = get_token(authorization)
+    await close_session(token)
+    return {"ok": True, "message": "تم تسجيل الخروج وإغلاق الجلسة"}
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    async with sessions_lock:
+        active = list(sessions.values())
+        sessions.clear()
+    for session in active:
+        try:
+            await session.client.close()
         except Exception:
-            state["connected"] = False
-            state["balance"] = 0.0
-        await broadcast({
-            "type": "ACCOUNT_SYNC",
-            "accountMode": mode,
-            "balance": state["balance"],
-            "profit": state["profit"],
-        })
-
-    elif cmd.type == "EXECUTE_ORDER":
-        asyncio.create_task(execute_deriv_trade_task(cmd))
-
-    return {"ok": True, "received": cmd.type}
-
-
-@app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket):
-    await websocket.accept()
-    active_clients.add(websocket)
-    try:
-        while True:
-            raw = await websocket.receive_text()
-            msg = json.loads(raw)
-            if msg.get("type") == "EXECUTE_ORDER":
-                asyncio.create_task(execute_deriv_trade_task(CommandRequest(**msg)))
-    except WebSocketDisconnect:
-        active_clients.discard(websocket)
-
-
-@app.get("/platform", response_class=HTMLResponse)
-async def platform_view():
-    return f"""
-    <!DOCTYPE html>
-    <html lang="ar" dir="rtl">
-      <head><meta charset="UTF-8"><meta http-equiv="refresh" content="5"></head>
-      <body style="margin:0;background:#030304;color:#FAF5E8;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;">
-        <div style="border:1px solid #F5C443;border-radius:16px;padding:24px;background:#0A0A0D;max-width:360px;width:90%;">
-          <h2 style="color:#FFE58F;margin-top:0;">بوابة التنفيذ الحية — السيرفر</h2>
-          <p>الحساب: <strong style="color:#16E69A;">{state['accountMode']} ({state['loginid']})</strong></p>
-          <p>الرصيد المسحوب: <strong style="color:#FFE58F;" dir="ltr">${state['balance']:.2f} {state['currency']}</strong></p>
-          <p style="color:#B5A684;font-size:13px;">آخر حالة: {state['lastOrder']}</p>
-        </div>
-      </body>
-    </html>
-    """
+            pass
