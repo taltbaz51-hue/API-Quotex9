@@ -436,7 +436,8 @@ async def deriv_callback(
             "created": time.time()
         }
 
-        page = """
+        
+        page = f"""
         <!doctype html>
         <html lang="ar" dir="rtl">
         <meta charset="utf-8">
@@ -444,29 +445,24 @@ async def deriv_callback(
         <title>شبل التداول</title>
         <body style="background:#030304;color:#FFE58F;
         font-family:Arial;text-align:center;padding:40px">
-        <h2>تم ربط حساب Deriv بنجاح</h2>
-        <p>يمكنك العودة إلى تطبيق شبل التداول.</p>
+        <h2>تم ربط Deriv بنجاح</h2>
+        <p>يمكنك العودة إلى شبل التداول.</p>
         <script>
-        setTimeout(() => {
-          window.location.replace(
-            "https://api-quotex8-3.onrender.com"
+        const origin = {json.dumps(DERIV_FRONTEND_URL)};
+        const sessionId = {json.dumps(session_id)};
+        if (window.opener) {{
+          window.opener.postMessage(
+            {{type: "SHIBL_DERIV_AUTH", sessionId}},
+            origin
           );
-        }, 2500);
+          window.close();
+        }}
         </script>
         </body></html>
         """
 
-        result = HTMLResponse(page)
+        return HTMLResponse(page)
 
-        result.set_cookie(
-            key="shibl_deriv_session",
-            value=session_id,
-            httponly=True,
-            secure=True,
-            samesite="none",
-            max_age=expires_in,
-            path="/"
-        )
 
         return result
 
