@@ -493,8 +493,9 @@ def get_deriv_session(authorization: Optional[str]):
 
 
 @app.get("/api/deriv/status")
-request: Request
-    session = get_deriv_session(request)
+async def deriv_status(authorization: Optional[str] = Header(default=None)):
+    session = get_deriv_session(authorization)
+
 
     return {
         "ok": True,
@@ -505,8 +506,9 @@ request: Request
 
 
 @app.get("/api/deriv/accounts")
-async def deriv_accounts(request: Request):
-    session = get_deriv_session(request)
+async def deriv_status(authorization: Optional[str] = Header(default=None)):
+    session = get_deriv_session(authorization)
+
 
     try:
         async with httpx.AsyncClient(timeout=30) as client:
