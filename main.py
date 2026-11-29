@@ -1,6 +1,6 @@
 import base64
 import httpx
-
+import json 
 from urllib.parse import urlencode
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -474,13 +474,11 @@ async def deriv_callback(
             "تعذر إكمال الاتصال بخدمة Deriv"
         )
 
-
-def get_deriv_session(request: Request):
-    session_id = request.cookies.get("shibl_deriv_session")
-
-    if not session_id:
+def get_deriv_session(authorization: Optional[str]):
+    if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "سجل الدخول إلى Deriv أولاً")
 
+    session_id = authorization.split(" ", 1)[1].strip()
     session = deriv_sessions.get(session_id)
 
     if not session:
@@ -491,6 +489,7 @@ def get_deriv_session(request: Request):
         raise HTTPException(401, "انتهت صلاحية الدخول، سجل مجدداً")
 
     return session
+
 
 
 @app.get("/api/deriv/status")
