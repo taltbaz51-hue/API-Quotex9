@@ -493,7 +493,7 @@ def get_deriv_session(authorization: Optional[str]):
 
 
 @app.get("/api/deriv/status")
-async def deriv_status(request: Request):
+request: Request
     session = get_deriv_session(request)
 
     return {
