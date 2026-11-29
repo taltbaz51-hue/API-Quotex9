@@ -287,3 +287,250 @@ async def shutdown():
             await session.client.close()
         except Exception:
             pass
+
+# ==========================================
+# DERIV OAUTH 2.0 + PKCE
+# ==========================================
+
+DERIV_APP_ID = os.getenv("DERIV_APP_ID", "")
+DERIV_REDIRECT_URI = os.getenv(
+    "DERIV_REDIRECT_URI",
+    "https://api-quotex9-5.onrender.com/oauth-callback"
+)
+
+DERIV_CLIENT_ID = os.getenv("DERIV_CLIENT_ID", DERIV_APP_ID)
+DERIV_AUTH_URL = "https://auth.deriv.com/oauth2/auth"
+DERIV_TOKEN_URL = "https://auth.deriv.com/oauth2/token"
+
+DERIV_FRONTEND_URL = os.getenv(
+    "DERIV_FRONTEND_URL",
+    "https://api-quotex8-3.onrender.com"
+)
+
+DERIV_SCOPES = os.getenv(
+    "DERIV_SCOPES",
+    "trade account_manage"
+)
+
+# تخزين مؤقت لحالات OAuth والجلسات.
+# في الإنتاج متعدد النسخ، استبدله بقاعدة Redis مشتركة.
+deriv_pending = {}
+deriv_sessions = {}
+
+
+def create_pkce():
+    verifier = secrets.token_urlsafe(64)
+
+    digest = hashlib.sha256(
+        verifier.encode("ascii")
+    ).digest()
+
+    challenge = base64.urlsafe_b64encode(
+        digest
+    ).decode("ascii").rstrip("=")
+
+    return verifier, challenge
+
+
+@app.get("/deriv/login")
+async def deriv_login():
+    if not DERIV_CLIENT_ID:
+        raise HTTPException(500, "DERIV_CLIENT_ID غير مضبوط")
+
+    if not DERIV_REDIRECT_URI.startswith("https://"):
+        raise HTTPException(500, "يجب استخدام HTTPS")
+
+    state = secrets.token_urlsafe(32)
+    verifier, challenge = create_pkce()
+
+    deriv_pending[state] = {
+        "verifier": verifier,
+        "created": time.time()
+    }
+
+    # تنظيف الطلبات القديمة
+    for old_state, item in list(deriv_pending.items()):
+        if time.time() - item["created"] > 600:
+            deriv_pending.pop(old_state, None)
+
+    params = {
+        "response_type": "code",
+        "client_id": DERIV_CLIENT_ID,
+        "redirect_uri": DERIV_REDIRECT_URI,
+        "scope": DERIV_SCOPES,
+        "state": state,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256"
+    }
+
+    return RedirectResponse(
+        DERIV_AUTH_URL + "?" + urlencode(params),
+        status_code=302
+    )
+
+
+@app.get("/oauth-callback", response_class=HTMLResponse)
+async def deriv_callback(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = ""
+):
+    if error:
+        raise HTTPException(
+            400,
+            "تم رفض تسجيل الدخول أو إلغاؤه من Deriv"
+        )
+
+    if not code or not state:
+        raise HTTPException(400, "بيانات OAuth ناقصة")
+
+    pending = deriv_pending.pop(state, None)
+
+    if not pending:
+        raise HTTPException(
+            400,
+            "حالة تسجيل الدخول غير صالحة أو منتهية"
+        )
+
+    if time.time() - pending["created"] > 600:
+        raise HTTPException(400, "انتهت مهلة تسجيل الدخول")
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.post(
+                DERIV_TOKEN_URL,
+                data={
+                    "grant_type": "authorization_code",
+                    "client_id": DERIV_CLIENT_ID,
+                    "code": code,
+                    "code_verifier": pending["verifier"],
+                    "redirect_uri": DERIV_REDIRECT_URI
+                },
+                headers={
+                    "Content-Type": "application/x-www-form-urlencoded"
+                }
+            )
+
+        if response.status_code != 200:
+            raise HTTPException(
+                502,
+                "Deriv رفض تبادل رمز التفويض. تحقق من إعدادات OAuth."
+            )
+
+        token_data = response.json()
+        access_token = token_data.get("access_token")
+        expires_in = int(token_data.get("expires_in", 0))
+
+        if not access_token or expires_in <= 0:
+            raise HTTPException(
+                502,
+                "لم يرجع Deriv رمز دخول صالحاً"
+            )
+
+        session_id = secrets.token_urlsafe(48)
+
+        deriv_sessions[session_id] = {
+            "access_token": access_token,
+            "expires_at": time.time() + expires_in,
+            "created": time.time()
+        }
+
+        page = """
+        <!doctype html>
+        <html lang="ar" dir="rtl">
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>شبل التداول</title>
+        <body style="background:#030304;color:#FFE58F;
+        font-family:Arial;text-align:center;padding:40px">
+        <h2>تم ربط حساب Deriv بنجاح</h2>
+        <p>يمكنك العودة إلى تطبيق شبل التداول.</p>
+        <script>
+        setTimeout(() => {
+          window.location.replace(
+            "https://api-quotex8-3.onrender.com"
+          );
+        }, 2500);
+        </script>
+        </body></html>
+        """
+
+        result = HTMLResponse(page)
+
+        result.set_cookie(
+            key="shibl_deriv_session",
+            value=session_id,
+            httponly=True,
+            secure=True,
+            samesite="none",
+            max_age=expires_in,
+            path="/"
+        )
+
+        return result
+
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            502,
+            "تعذر إكمال الاتصال بخدمة Deriv"
+        )
+
+
+def get_deriv_session(request: Request):
+    session_id = request.cookies.get("shibl_deriv_session")
+
+    if not session_id:
+        raise HTTPException(401, "سجل الدخول إلى Deriv أولاً")
+
+    session = deriv_sessions.get(session_id)
+
+    if not session:
+        raise HTTPException(401, "جلسة Deriv غير موجودة")
+
+    if time.time() >= session["expires_at"]:
+        deriv_sessions.pop(session_id, None)
+        raise HTTPException(401, "انتهت صلاحية الدخول، سجل مجدداً")
+
+    return session
+
+
+@app.get("/api/deriv/status")
+async def deriv_status(request: Request):
+    session = get_deriv_session(request)
+
+    return {
+        "ok": True,
+        "connected": True,
+        "broker": "Deriv",
+        "expires_at": session["expires_at"]
+    }
+
+
+@app.get("/api/deriv/accounts")
+async def deriv_accounts(request: Request):
+    session = get_deriv_session(request)
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.get(
+                "https://api.derivws.com/trading/v1/options/accounts",
+                headers={
+                    "Authorization": "Bearer " + session["access_token"]
+                }
+            )
+
+        if response.status_code == 401:
+            raise HTTPException(401, "رمز Deriv غير صالح أو منتهي")
+
+        if response.status_code != 200:
+            raise HTTPException(502, "تعذر جلب حسابات Deriv")
+
+        return response.json()
+
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(502, "فشل الاتصال بواجهة Deriv")
