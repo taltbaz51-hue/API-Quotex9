@@ -4,3 +4,4 @@ uvicorn[standard]==0.32.0
 pydantic[email]>=2.9.2,<3.0.0
 email-validator>=2.2.0
 git+https://github.com/cleitonleonel/pyquotex.git
+httpx>=0.27,<1.0
