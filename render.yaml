@@ -1,0 +1,24 @@
+
+services:
+  - type: web
+    name: shibl-server
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+
+      - key: SESSION_TTL
+        value: "43200"
+
+      - key: MIN_STAKE
+        value: "1"
+
+      - key: MAX_STAKE
+        value: "5"
+
+      - key: CORS_ORIGINS
+        value: "*"
