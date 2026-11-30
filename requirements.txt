@@ -1,6 +1,6 @@
 
 fastapi
 uvicorn[standard]
-pyquotex
+git+https://github.com/cleitonleonel/pyquotex.git
 httpx
 pydantic[email]
