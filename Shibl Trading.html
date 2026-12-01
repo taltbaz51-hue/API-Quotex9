@@ -1,0 +1,964 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="شبل التداول — واجهة التحليل الشبكي الكوني والسيرفر الموحد">
+  <meta name="theme-color" content="#030304">
+  <title>شبل التداول</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'gold-bright': '#FFE58F', 'gold-pure': '#F5C443', 'gold-deep': '#B88314',
+            'silver-bright': '#F8FAFC', 'silver-pure': '#CBD5E1', 'silver-deep': '#64748B',
+            'obsidian-void': '#030304', 'obsidian-card': '#0A0A0D', 'obsidian-elevated': '#121217',
+            'obsidian-border': '#382C14', 'profit-green': '#16E69A', 'loss-red': '#FF4D6A',
+            'lux-text': '#FAF5E8', 'lux-muted': '#9A8E74'
+          },
+          fontFamily: {
+            'display': ['"IBM Plex Sans Arabic"', 'sans-serif'], 'headline': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+            'title': ['"IBM Plex Sans Arabic"', 'sans-serif'], 'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+            'label': ['"IBM Plex Sans Arabic"', 'sans-serif'], 'mono': ['"Spline Sans Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    @property --ribbon-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    body {
+      background-color: #030304;
+      background-image:
+        radial-gradient(circle at 50% -8%, rgba(203,213,225,.16), transparent 52%),
+        radial-gradient(circle at 85% 40%, rgba(245,196,67,.08), transparent 45%),
+        linear-gradient(rgba(203,213,225,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(203,213,225,.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+    .glossy-card { background: linear-gradient(158deg, rgba(24,26,30,.96) 0%, rgba(7,8,11,.99) 55%, rgba(15,17,22,.97) 100%); box-shadow: inset 0 1px 0 rgba(248,250,252,.34), inset 0 -1px 0 rgba(148,163,184,.18), 0 18px 42px rgba(0,0,0,.88); }
+    .silver-frame { background: linear-gradient(180deg, rgba(30,35,45,.96) 0%, rgba(8,10,14,.99) 100%); border: 2px solid #CBD5E1; box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 0 30px rgba(203,213,225,.25); }
+    .silver-top-bar { background: linear-gradient(90deg, #1E293B 0%, #475569 50%, #1E293B 100%); border-bottom: 1.5px solid #E2E8F0; box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
+    .gold-foil-text { background: linear-gradient(180deg, #FFF7D6 0%, #F5C443 50%, #B88314 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+    /* تمييز الأزرار بشكل احترافي ومتدرج */
+    .glass-btn {
+      --btn-inner-bg: linear-gradient(180deg, rgba(38,41,49,.94) 0%, rgba(16,18,22,.98) 52%, rgba(9,10,13,.99) 100%);
+      --ribbon-highlight: #F8FAFC; --ribbon-main: #CBD5E1; --ribbon-accent: #FFE58F; --ribbon-deep: #475569;
+      position: relative; overflow: hidden; border: 1.75px solid transparent; background-color: #111317;
+      background-image: var(--btn-inner-bg), conic-gradient(from var(--ribbon-angle, 0deg), rgba(148,163,184,.45) 0deg, var(--ribbon-deep) 45deg, var(--ribbon-main) 95deg, var(--ribbon-highlight) 125deg, var(--ribbon-accent) 165deg, rgba(148,163,184,.25) 225deg, var(--ribbon-main) 295deg, rgba(148,163,184,.45) 360deg);
+      background-origin: border-box; background-clip: padding-box, border-box;
+      backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%);
+      box-shadow: inset 0 1.5px 1.5px rgba(255,255,255,.30), inset 0 -2px 3px rgba(0,0,0,.85), 0 4px 0 #050608, 0 8px 18px rgba(0,0,0,.82);
+      transition: transform .13s cubic-bezier(.22,1,.36,1), filter .16s ease, box-shadow .16s ease;
+      animation: ribbonOrbit 5.2s linear infinite;
+    }
+    .glass-btn:hover { filter: brightness(1.14); transform: translateY(-1px); }
+    .glass-btn:active { transform: translateY(2px) scale(.985) !important; box-shadow: inset 0 2px 5px rgba(0,0,0,.9), 0 1px 0 #050608, 0 3px 8px rgba(0,0,0,.8) !important; }
+    .glass-btn::after { content: ""; position: absolute; inset: 1px 2px 52% 2px; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.04) 60%, transparent 100%); }
+    .glass-btn::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, transparent 14%, rgba(255,255,255,.42) 48%, rgba(255,229,143,.32) 54%, transparent 86%); transform: translateX(145%); animation: goldBtnSheen 5.8s ease-in-out infinite; }
+    .glass-btn:nth-child(2)::before { animation-delay: .55s; }
+    .glass-btn:nth-child(3)::before { animation-delay: 1.1s; }
+    .glass-btn:nth-child(4)::before { animation-delay: 1.65s; }
+    @keyframes ribbonOrbit { from { --ribbon-angle: 0deg; } to { --ribbon-angle: 360deg; } }
+    @keyframes goldBtnSheen { 0% { transform: translateX(145%); } 48%, 100% { transform: translateX(-145%); } }
+
+    .glass-btn-active, .glass-btn.on {
+      --btn-inner-bg: linear-gradient(180deg, #7D4E04 0%, #3E2402 52%, #1E1100 100%) !important;
+      --ribbon-highlight: #FFF !important; --ribbon-main: #FFE58F !important; --ribbon-accent: #16E69A !important; --ribbon-deep: #B88314 !important;
+      border-width: 2px !important; color: #FFF9E2 !important;
+      box-shadow: inset 0 2px 6px rgba(255,244,204,.55), inset 0 -2px 4px rgba(0,0,0,.85), 0 4px 0 #120900, 0 0 22px rgba(245,196,67,.65) !important;
+      animation: ribbonOrbit 3.4s linear infinite, activePulse 3.4s ease-in-out infinite !important;
+    }
+    .glass-btn-gold {
+      --btn-inner-bg: linear-gradient(180deg, #6B4303 0%, #351F01 52%, #190E00 100%) !important;
+      --ribbon-highlight: #FFF !important; --ribbon-main: #FFE58F !important; --ribbon-accent: #16E69A !important; --ribbon-deep: #B88314 !important;
+      color: #FFE58F !important;
+      box-shadow: inset 0 1.5px 4px rgba(255,244,204,.45), inset 0 -2px 4px rgba(0,0,0,.85), 0 4px 0 #120900, 0 0 18px rgba(245,196,67,.46) !important;
+    }
+    .tf-btn.glass-btn-active, .acc-btn-live.glass-btn-active, .btn-emerald-pro {
+      --btn-inner-bg: linear-gradient(180deg, #077455 0%, #044936 52%, #01241A 100%) !important;
+      --ribbon-highlight: #FFF !important; --ribbon-main: #16E69A !important; --ribbon-accent: #FFE58F !important; --ribbon-deep: #047857 !important;
+      color: #F0FFF9 !important;
+      box-shadow: inset 0 2px 6px rgba(214,255,240,.52), inset 0 -2px 4px rgba(0,0,0,.85), 0 4px 0 #011711, 0 0 24px rgba(22,230,154,.72) !important;
+    }
+    .btn-danger-pro {
+      --btn-inner-bg: linear-gradient(180deg, #561321 0%, #2D0810 52%, #160307 100%) !important;
+      --ribbon-highlight: #FFE4E8 !important; --ribbon-main: #FF4D6A !important; --ribbon-accent: #FFE58F !important; --ribbon-deep: #881337 !important;
+      color: #FFD6DD !important;
+      box-shadow: inset 0 1.5px 4px rgba(255,190,200,.35), inset 0 -2px 4px rgba(0,0,0,.85), 0 4px 0 #120205, 0 0 16px rgba(255,77,106,.38) !important;
+    }
+    @keyframes activePulse { 0%, 100% { box-shadow: inset 0 2px 6px rgba(255,229,143,.48), 0 4px 0 #120900, 0 0 18px rgba(245,196,67,.55); } 50% { box-shadow: inset 0 2px 10px rgba(255,255,255,.7), 0 4px 0 #120900, 0 0 28px rgba(245,196,67,.85); } }
+
+    .execute-power-btn {
+      --btn-inner-bg: linear-gradient(135deg, #9C5B00 0%, #2B1700 48%, #065F46 100%) !important;
+      --ribbon-highlight: #FFF !important; --ribbon-main: #FFE58F !important; --ribbon-accent: #16E69A !important; --ribbon-deep: #FF4D6A !important;
+      border-width: 3px !important; color: #FFF !important;
+      box-shadow: inset 0 2px 12px rgba(255,244,204,.68), 0 5px 0 #070502, 0 0 32px rgba(245,196,67,.78) !important;
+      animation: ribbonOrbit 2.4s linear infinite, execGlow 2.8s ease-in-out infinite !important;
+    }
+    @keyframes execGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.012); } }
+
+    #power.glass-btn { border-width: 3px; --btn-inner-bg: radial-gradient(circle at 50% 35%, rgba(36,30,18,.95), rgba(5,5,7,.98)); }
+    .bot-running-ring { --btn-inner-bg: radial-gradient(circle at 50% 35%, #065F46, #021A14) !important; --ribbon-main: #16E69A !important; --ribbon-highlight: #FFF !important; --ribbon-accent: #FFE58F !important; --ribbon-deep: #047857 !important; animation: ribbonOrbit 3s linear infinite, botPulse 3.2s ease-in-out infinite !important; }
+    @keyframes botPulse { 0%, 100% { box-shadow: 0 0 0 6px rgba(22,230,154,.24), 0 0 30px rgba(22,230,154,.65); } 50% { box-shadow: 0 0 0 14px rgba(22,230,154,.08), 0 0 46px rgba(22,230,154,.92); } }
+    .lion-ring-spin { animation: ringSpin 24s linear infinite; }
+    @keyframes ringSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    /* خط المسح الاحترافي المطوّر (ليزر مزدوج هولوغرافي ناعم 60fps) */
+    .candle-cipher-beam {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 96px;
+      background:
+        repeating-linear-gradient(180deg, rgba(22,230,154,.14) 0px, rgba(22,230,154,.14) 1px, transparent 1px, transparent 10px),
+        linear-gradient(90deg, transparent 0%, rgba(22,230,154,.10) 48%, rgba(245,196,67,.24) 88%, rgba(255,255,255,.45) 100%);
+      border-right: 2.5px solid #16E69A;
+      box-shadow: 4px 0 22px rgba(22,230,154,.75), 0 0 14px rgba(255,229,143,.55);
+      pointer-events: none;
+      will-change: transform;
+      animation: candleCipherSweep 4.2s cubic-bezier(.45,.05,.55,.95) infinite alternate;
+      z-index: 15;
+    }
+    .candle-cipher-beam::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: -2px;
+      width: 3px;
+      background: linear-gradient(180deg, #FFE58F 0%, #16E69A 50%, #F8FAFC 100%);
+      box-shadow: 0 0 14px #16E69A, 0 0 26px rgba(255,229,143,.8);
+    }
+    @keyframes candleCipherSweep {
+      0% { transform: translateX(-18px); opacity: .72; }
+      50% { opacity: 1; }
+      100% { transform: translateX(520px); opacity: .82; }
+    }
+
+    #globeLionTracker { transition: left 1.3s cubic-bezier(.22,1,.36,1), top 1.3s cubic-bezier(.22,1,.36,1); animation: lionOrbitBob 3s ease-in-out infinite; }
+    @keyframes lionOrbitBob { 0%, 100% { transform: translate(-50%,-50%) scale(1); } 50% { transform: translate(-50%,-55%) scale(1.07); } }
+
+    .scan-line-bot {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 48px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,229,143,.16) 0px, rgba(255,229,143,.16) 2px, transparent 2px, transparent 12px),
+        linear-gradient(180deg, transparent 0%, rgba(22,230,154,.12) 50%, rgba(22,230,154,.38) 92%, #FFE58F 100%);
+      border-bottom: 2.5px solid #16E69A;
+      box-shadow: 0 4px 24px rgba(22,230,154,.85), 0 0 12px #FFE58F;
+      pointer-events: none;
+      will-change: transform;
+      animation: botScanSweep 3.8s cubic-bezier(.45,.05,.55,.95) infinite alternate;
+      z-index: 15;
+    }
+    @keyframes botScanSweep { 0% { transform: translateY(0); } 100% { transform: translateY(240px); } }
+
+    .real-lion-sprint { animation: realLionSprint 1.8s cubic-bezier(.35,0,.25,1) forwards; }
+    @keyframes realLionSprint { 0% { transform: translate(65vw,18vh) scale(.75); opacity: .4; } 35% { transform: translate(-20vw,-8vh) scale(1.08) rotate(-3deg); opacity: 1; } 68% { transform: translate(-42vw,8vh) scaleX(-1.14) scaleY(1.14); opacity: 1; } 100% { transform: translate(0,0) scale(1.2); opacity: 1; } }
+    .real-lion-charge-roar { animation: realLionCharge 3s cubic-bezier(.18,.9,.25,1) forwards; }
+    @keyframes realLionCharge { 0% { transform: scale(.88); } 20% { transform: scale(1.24) translate(-4px,3px); filter: brightness(1.22) contrast(1.2); } 35% { transform: scale(1.32) translate(4px,-3px); } 50% { transform: scale(1.4) translate(-3px,2px); } 68% { transform: scale(1.44) translate(3px,-2px); filter: brightness(1.25) contrast(1.22); } 86% { transform: scale(1.34); } 100% { transform: scale(1.05); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .candle-cipher-beam, .scan-line-bot, .lion-ring-spin, .glass-btn, .glass-btn::before { animation: none !important; } }
+  </style>
+</head>
+<body class="text-lux-text font-body min-h-screen antialiased selection:bg-gold-pure selection:text-obsidian-void">
+  <div class="min-h-screen w-full max-w-2xl mx-auto px-4 py-4 flex flex-col gap-5">
+    <div id="topSilverBar" class="silver-top-bar rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="px-2 py-0.5 rounded bg-obsidian-void/80 text-silver-bright border border-silver-pure/40">الصفقات: <b id="topTradesCount">0</b></span>
+        <span class="text-profit-green font-bold">رابح: <b id="topWinsText">0 (+$0.00)</b></span>
+        <span class="text-loss-red font-bold">خاسر: <b id="topLossesText">0 (-$0.00)</b></span>
+      </div>
+      <span id="topNetPrice" class="px-2.5 py-0.5 rounded bg-obsidian-void text-silver-bright font-bold border border-silver-pure/60" dir="ltr">$0.00</span>
+    </div>
+
+    <header class="sticky top-0 z-30 silver-frame flex items-center justify-between py-3 px-4 rounded-2xl">
+      <div class="flex items-center gap-3 select-none">
+        <div class="relative w-16 h-16 rounded-2xl overflow-hidden bg-obsidian-void border-2 border-silver-pure shadow-lg shrink-0">
+          <img class="lion-face-img w-full h-full object-cover object-center scale-110 contrast-125" alt="صورة البوت" referrerpolicy="no-referrer">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent"></div>
+          <span class="absolute bottom-0.5 inset-x-0 text-center font-body text-[9px] font-bold text-silver-bright">شبل التداول</span>
+        </div>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-headline text-base font-bold text-silver-bright" data-i18n="brandTitle">شبل التداول</h1>
+            <span id="modeHeaderTag" class="px-2 py-0.5 rounded bg-silver-pure/20 border border-silver-pure/50 font-mono text-[10px] font-bold text-silver-bright">DEMO</span>
+          </div>
+          <p class="font-body text-xs text-silver-pure"><span data-i18n="brandSub">التحليل الشبكي الكوني</span> • <span id="liveClock" class="font-mono text-silver-bright" dir="ltr">00:00:00</span></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="langSwitchBtn" onclick="toggleLanguage()" class="glass-btn px-2.5 py-1 rounded-lg font-mono text-xs text-gold-bright font-bold">EN</button>
+        <div id="connectionPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-obsidian-void/90 border border-silver-pure/40">
+          <span id="connectionDot" class="w-2 h-2 rounded-full bg-loss-red animate-pulse"></span>
+          <span id="connectionPillText" class="font-label text-[11px] text-loss-red font-bold" data-i18n="disconnected">غير متصل</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col gap-6">
+      <section class="glossy-card rounded-2xl border border-silver-pure/50 p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2"><span class="material-symbols-outlined text-silver-bright text-xl">dns</span><h2 class="font-headline text-sm font-bold text-silver-bright" data-i18n="serverStatusTitle">حالة السيرفر الموحد ونوع الحساب</h2></div>
+          <span id="serverAccountSummaryTag" class="px-2.5 py-1 rounded-full bg-loss-red/15 border border-loss-red/40 font-mono text-[10px] font-bold text-loss-red">OFFLINE • DEMO</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-xl bg-obsidian-void/90 border border-obsidian-border p-2.5 flex flex-col gap-1"><span class="font-body text-[10px] text-lux-muted" data-i18n="srvLinkLabel">السيرفر</span><span id="srvStatePill" class="font-label text-xs font-bold text-loss-red" data-i18n="disconnected">غير متصل</span></div>
+          <div class="rounded-xl bg-obsidian-void/90 border border-obsidian-border p-2.5 flex flex-col gap-1"><span class="font-body text-[10px] text-lux-muted" data-i18n="accModeLabel">نوع الحساب</span><span id="srvModePill" class="font-mono text-xs font-bold text-gold-bright">DEMO</span></div>
+          <div class="rounded-xl bg-obsidian-void/90 border border-obsidian-border p-2.5 flex flex-col gap-1"><span class="font-body text-[10px] text-lux-muted" data-i18n="accFetchLabel">مزامنة الحساب</span><span id="srvSyncPill" class="font-label text-xs font-bold text-loss-red" data-i18n="notSyncedShort">بانتظار السيرفر</span></div>
+        </div>
+      </section>
+
+      <section id="tradingPlatformSection" class="silver-frame rounded-2xl overflow-hidden flex flex-col">
+        <div class="silver-top-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <div class="flex items-center gap-2">
+            <span id="platLiveDot" class="w-2.5 h-2.5 rounded-full bg-gold-pure"></span>
+            <span class="font-headline font-bold text-silver-bright" data-i18n="platTitle">منصة التداول (إدارة السيرفر الموحد)</span>
+            <span id="platConnBadge" class="px-2 py-0.5 rounded bg-obsidian-void text-loss-red text-[10px]">غير متصل</span>
+          </div>
+          <div class="flex items-center gap-2.5 text-[11px]">
+            <span class="text-silver-bright">صفقات: <b id="platTradesCount">0</b></span>
+            <span class="text-profit-green font-bold">رابح: <b id="platWinsText">0 (+$0.00)</b></span>
+            <span class="text-loss-red font-bold">خاسر: <b id="platLossesText">0 (-$0.00)</b></span>
+            <span id="platNetPrice" class="px-2 py-0.5 rounded bg-obsidian-void text-silver-bright font-bold border border-silver-pure/50" dir="ltr">$0.00</span>
+          </div>
+        </div>
+        <div class="bg-obsidian-card/95 px-3 py-2.5 border-b border-silver-pure/30 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openPlatformInsideBotWindow()" class="glass-btn btn-emerald-pro h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg"><span class="material-symbols-outlined text-base">refresh</span><span class="font-label text-xs font-bold" data-i18n="reloadLoginBtn">فتح / تحديث المنصة</span></button>
+            <button type="button" onclick="openPlatformExternalTab()" class="glass-btn glass-btn-gold h-9 px-3 rounded-lg text-[11px] font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">open_in_new</span><span data-i18n="extTabBtn">تبويب مستقل</span></button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="togglePlatformFullscreen()" class="glass-btn h-9 px-3 rounded-lg text-xs text-silver-bright font-bold" data-i18n="fullscreenBtn">تكبير</button>
+            <button type="button" id="toggleWinBtn" onclick="togglePlatformVisibility()" class="glass-btn h-9 px-3 rounded-lg text-xs text-lux-muted" data-i18n="collapseBtn">طيّ</button>
+          </div>
+        </div>
+        <div id="inBotPlatformBox" class="relative w-full h-[500px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden">
+          <div class="candle-cipher-beam"></div>
+          <iframe id="platformIframe" title="منصة التداول — إدارة السيرفر الموحد" class="hidden relative z-10 w-full h-full border-0 bg-obsidian-void" allow="clipboard-read; clipboard-write; fullscreen; payment" referrerpolicy="no-referrer"></iframe>
+          <div id="platformWelcomeBox" class="relative z-10 flex flex-col items-center text-center gap-3 p-6 max-w-sm">
+            <span class="material-symbols-outlined text-4xl text-gold-bright">hub</span>
+            <p class="font-headline text-sm font-bold text-silver-bright">المنصة تُدار تلقائياً عبر السيرفر الأساسي</p>
+            <p class="font-body text-xs text-lux-muted">اربط السيرفر الأساسي من قسم «خصوصية المالك» بالأسفل ليتم جلب رابط المنصة وحالة الحساب تلقائياً.</p>
+            <button type="button" onclick="openPlatformInsideBotWindow()" class="glass-btn btn-emerald-pro px-4 py-2 rounded-lg text-xs font-bold">فتح نافذة المنصة</button>
+          </div>
+          <div id="inBotPlatformCollapsed" class="hidden relative z-10 flex flex-col items-center text-center gap-2 p-6">
+            <span class="material-symbols-outlined text-4xl text-silver-pure">web_asset</span>
+            <p class="font-headline text-sm font-bold text-silver-bright">تم طي نافذة تسجيل الدخول</p>
+            <button type="button" onclick="openPlatformInsideBotWindow()" class="glass-btn glass-btn-gold px-4 py-2 rounded-lg text-xs font-bold">إظهار نافذة الدخول</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="kpiTitle">العدادات الحية</h3>
+          <span id="accountBadgeType" class="font-body text-xs text-loss-red font-semibold" data-i18n="awaitingServer">غير مسجل — الأرقام 0.00</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 items-stretch">
+          <div class="glossy-card rounded-xl border border-silver-pure/30 p-4 flex flex-col items-center justify-center gap-1 text-center"><span class="material-symbols-outlined text-gold-bright">account_balance_wallet</span><span id="capitalLabelTitle" class="font-body text-xs text-lux-muted">رصيد الحساب (DEMO)</span><span id="capitalStat" class="font-mono text-xl font-bold text-gold-bright tabular-nums" dir="ltr">$0.00</span></div>
+          <div class="glossy-card rounded-xl border border-silver-pure/30 p-4 flex flex-col items-center justify-center gap-1 text-center"><span class="material-symbols-outlined text-profit-green">trending_up</span><span class="font-body text-xs text-lux-muted" data-i18n="profitLabel">صافي الأرباح</span><span id="profitStat" class="font-mono text-xl font-bold text-profit-green tabular-nums" dir="ltr">$0.00</span></div>
+          <div class="glossy-card rounded-xl border border-silver-pure/30 p-4 flex flex-col items-center justify-center gap-1 text-center"><span class="material-symbols-outlined text-silver-bright">schedule</span><span class="font-body text-xs text-lux-muted" data-i18n="tfStatLabel">فريم التداول</span><span id="tfStat" class="font-mono text-xl font-bold text-silver-bright tabular-nums" dir="ltr">1M</span></div>
+          <div class="glossy-card rounded-xl border border-silver-pure/30 p-4 flex flex-col items-center justify-center gap-1 text-center"><span class="material-symbols-outlined text-gold-pure">payments</span><span class="font-body text-xs text-lux-muted" data-i18n="stakeStatLabel">مبلغ الصفقة الثابت</span><span id="stakeStat" class="font-mono text-xl font-bold text-gold-bright tabular-nums" dir="ltr">$0.00</span></div>
+        </div>
+        <div class="glossy-card rounded-xl border border-silver-pure/45 p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between px-1"><span class="font-label text-xs font-bold text-silver-bright" data-i18n="selectAccTypeTitle">اختر نوع الحساب (ديمو أو لايف):</span><span id="accountSyncBadge" class="font-mono text-[10px] text-loss-red">لم يتم جلب البيانات</span></div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btnDemoAccount" onclick="setAccountMode('DEMO')" class="glass-btn glass-btn-active h-11 rounded-xl font-label text-xs font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-base">science</span><span data-i18n="demoAcc">حساب ديمو (DEMO)</span></button>
+            <button type="button" id="btnLiveAccount" onclick="setAccountMode('LIVE')" class="glass-btn acc-btn-live h-11 rounded-xl font-label text-xs font-bold text-lux-muted flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-base">bolt</span><span data-i18n="liveAcc">حساب لايف (LIVE)</span></button>
+          </div>
+        </div>
+      </section>
+
+      <nav id="mainNavDock" aria-label="التنقل السريع" class="grid grid-cols-4 gap-1.5">
+        <button type="button" onclick="goTo('tradingPlatformSection', this)" class="glass-btn glass-btn-active flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl"><span class="material-symbols-outlined text-lg">web_asset</span><span class="font-label text-[11px]" data-i18n="navPlatform">المنصة</span></button>
+        <button type="button" onclick="goTo('chart', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted"><span class="material-symbols-outlined text-lg">public</span><span class="font-label text-[11px]" data-i18n="navGlobe">الشبكة</span></button>
+        <button type="button" onclick="goTo('scannerPanel', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted"><span class="material-symbols-outlined text-lg">radar</span><span class="font-label text-[11px]" data-i18n="navScanner">الأزواج</span></button>
+        <button type="button" onclick="goTo('settings', this)" class="glass-btn flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl text-lux-muted"><span class="material-symbols-outlined text-lg">shield</span><span class="font-label text-[11px]" data-i18n="navRisk">المخاطر</span></button>
+      </nav>
+
+      <section class="relative overflow-hidden glossy-card rounded-2xl border border-silver-pure/50 p-5 text-center flex flex-col items-center gap-3">
+        <div class="relative w-32 h-32 rounded-full overflow-hidden border-2 border-silver-bright shadow-2xl bg-obsidian-void">
+          <img class="lion-face-img w-full h-full object-cover object-center scale-110 contrast-125" alt="صورة البوت" referrerpolicy="no-referrer">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent"></div>
+          <div class="absolute bottom-2 inset-x-3 py-0.5 rounded-full backdrop-blur-md bg-obsidian-void/85 border border-silver-pure/80"><span class="font-body text-[11px] font-bold text-silver-bright">شبل التداول</span></div>
+        </div>
+        <div class="flex flex-col items-center gap-1">
+          <h2 class="font-display text-2xl font-bold gold-foil-text" data-i18n="brandTitle">شبل التداول</h2>
+          <p class="font-body text-xs text-lux-muted max-w-prose" data-i18n="heroDesc">شبكة الكرة الأرضية للتحليلات الكونية — يعمل التنفيذ الفعلي فقط بعد الاتصال الحقيقي بالسيرفر الموحد</p>
+        </div>
+        <span id="lionPoseLabel" class="font-label text-xs text-silver-bright bg-obsidian-void/90 px-3 py-1 rounded-full border border-silver-pure/50" data-i18n="lionReady">بانتظار الاتصال الحقيقي بالسيرفر الموحد</span>
+      </section>
+
+      <section id="chart" class="silver-frame rounded-2xl p-5 flex flex-col gap-3">
+        <header class="flex items-center justify-between gap-2">
+          <div class="flex flex-col"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="globeTitle">شبكة الكرة الأرضية والتحليلات الكونية</h3><span class="font-body text-[11px] text-lux-muted" data-i18n="globeSub">مسح الشبكة العالمية ونبض الأسواق المباشر</span></div>
+          <span id="activePairLabel" class="font-mono text-xs text-gold-bright tabular-nums" dir="ltr">GLOBE IDLE • 1M</span>
+        </header>
+        <div id="globeStage" dir="ltr" class="relative h-72 rounded-xl bg-obsidian-void border border-silver-pure/40 overflow-hidden shadow-inner">
+          <canvas id="globeAnalyticsCanvas" class="w-full h-full block"></canvas>
+          <div class="candle-cipher-beam"></div>
+          <div class="absolute top-2.5 inset-x-3 z-20 flex items-center justify-between text-[10px] font-mono">
+            <span id="candleCipherReadout" class="text-silver-bright bg-obsidian-card/90 px-2.5 py-1 rounded border border-silver-pure/40">GLOBAL MATRIX • STANDBY</span>
+            <span id="tradeNodeBadge" class="text-profit-green bg-obsidian-card/90 px-2.5 py-1 rounded border border-profit-green/50 hidden">NODE LOCKED</span>
+          </div>
+          <div id="globeLionTracker" class="pointer-events-none absolute z-30 w-12 h-12 rounded-full overflow-hidden border-2 border-gold-bright bg-obsidian-void shadow-[0_0_24px_rgba(245,196,67,0.85)]" style="left: 50%; top: 50%;"><img id="candleLionImg" class="w-full h-full object-cover" alt="صورة البوت" referrerpolicy="no-referrer"></div>
+          <div class="absolute bottom-2 inset-x-3 z-20 flex items-center justify-between text-[10px] font-mono text-silver-pure/90"><span id="globeNodesStat">NODES: 38 • SYNAPSE: ACTIVE</span><span id="globeWaveStat" class="text-profit-green">SPECTRUM: 24/7 QUANT</span></div>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span id="engineCycleLabel" class="font-body text-silver-bright" data-i18n="engineReady">الشبكة الكونية جاهزة — بانتظار جلب الحساب</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="playEntryTone()" class="glass-btn glass-btn-gold px-2.5 py-1 rounded text-[11px]" data-i18n="entryToneBtn">نغمة التنفيذ</button>
+            <button type="button" onclick="playWinTone()" class="glass-btn btn-emerald-pro px-2.5 py-1 rounded text-[11px]" data-i18n="winToneBtn">نغمة الربح</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="scannerPanel" class="glossy-card rounded-2xl border border-silver-pure/45 p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <div class="flex flex-col gap-0.5"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="scannerTitle">ملفات الأزواج (عادي وOTC) والفريمات</h3><p class="font-body text-xs text-lux-muted" data-i18n="scannerSub">يستقبل الإشارات الحقيقية من السيرفر الموحد فقط — لا يوجد تخمين وهمي</p></div>
+          <span class="material-symbols-outlined text-silver-bright">radar</span>
+        </header>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btnStandardFile" onclick="selectMarketFile('STANDARD')" class="glass-btn glass-btn-active h-11 rounded-xl font-label text-xs font-bold">ملف الأزواج العادية (17)</button>
+          <button type="button" id="btnOtcFile" onclick="selectMarketFile('OTC')" class="glass-btn h-11 rounded-xl font-label text-xs font-bold text-lux-muted">ملف أزواج OTC (20)</button>
+        </div>
+        <div class="flex items-center justify-between gap-2 bg-obsidian-void/85 p-3 rounded-xl border border-obsidian-border">
+          <span class="font-label text-xs text-lux-muted">فريم التداول:</span>
+          <div class="grid grid-cols-3 gap-2 flex-1 max-w-xs" dir="ltr">
+            <button type="button" onclick="selectTimeframe(1, this)" class="tf-btn glass-btn glass-btn-active py-2 rounded-lg font-mono text-xs font-bold">1M</button>
+            <button type="button" onclick="selectTimeframe(3, this)" class="tf-btn glass-btn py-2 rounded-lg font-mono text-xs font-bold text-lux-muted">3M</button>
+            <button type="button" onclick="selectTimeframe(5, this)" class="tf-btn glass-btn py-2 rounded-lg font-mono text-xs font-bold text-lux-muted">5M</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between px-1 text-[11px] text-lux-muted"><span>تحديد الزوج عبر إشارات السيرفر فقط:</span><span id="botOpportunityScore" class="font-mono text-gold-bright font-bold">بانتظار جلب الحساب</span></div>
+        <div id="pairChipsWrap" class="pointer-events-none select-none grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-44 overflow-y-auto p-1" dir="ltr"></div>
+        <div id="preTradeBanner" class="rounded-xl bg-obsidian-void border border-silver-pure/40 p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2"><span id="scannerPhaseBadge" class="px-2.5 py-0.5 rounded-full bg-loss-red/15 border border-loss-red/40 font-label text-[11px] text-loss-red" data-i18n="stopped">بانتظار الحساب</span><span id="candleCountdown" class="font-mono text-sm font-bold text-profit-green tabular-nums" dir="ltr">00:00</span></div>
+          <p id="scannerAnnouncement" class="font-body text-sm font-semibold text-lux-text" data-i18n="scannerIdleMsg">لن يبدأ البوت أو ينفذ أي صفقة وهمية إلا بعد الاتصال الحقيقي بالسيرفر الموحد وجلب بيانات الحساب</p>
+          <div class="w-full h-2 rounded-full bg-obsidian-elevated overflow-hidden border border-obsidian-border"><div id="candleProgressBar" class="h-full w-0 bg-gradient-to-r from-silver-deep via-silver-pure to-profit-green transition-all duration-300"></div></div>
+        </div>
+      </section>
+
+      <section id="strategies" class="glossy-card rounded-2xl border border-silver-pure/35 p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <div class="flex flex-col gap-0.5"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="strategiesTitle">استراتيجية التداول (واحدة فقط)</h3><p class="font-body text-xs text-lux-muted" data-i18n="strategiesSub">تُضبط وتُسمى من إعدادات الخصوصية للمالك</p></div>
+          <span class="material-symbols-outlined text-gold-bright">auto_awesome</span>
+        </header>
+        <article class="rounded-xl bg-obsidian-void/90 border border-silver-pure/45 p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-xl overflow-hidden border border-silver-bright/60 bg-obsidian-card shrink-0"><img class="lion-face-img w-full h-full object-cover" alt="صورة البوت" referrerpolicy="no-referrer"></div>
+            <div class="flex flex-col gap-0.5 min-w-0"><b id="mainStratName" class="font-title text-sm font-bold text-gold-bright">استراتيجية شبل التداول</b><small id="mainStratDesc" class="font-body text-xs text-lux-muted">استراتيجية التداول الرئيسية للبوت</small></div>
+          </div>
+          <button type="button" data-strategy="SHIBL_MAIN_STRATEGY" role="switch" aria-checked="false" onclick="toggleStrategy(this)" class="glass-btn relative inline-flex items-center justify-start w-14 h-8 shrink-0 rounded-full p-1"><span class="w-5 h-5 rounded-full bg-lux-muted transition-colors"></span></button>
+        </article>
+      </section>
+
+      <section id="settings" class="glossy-card rounded-2xl border border-silver-pure/35 p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <div class="flex flex-col gap-0.5"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="settingsTitle">المخاطر الثابتة وإيقاف المسار التلقائي</h3><p class="font-body text-xs text-lux-muted">قيم ثابتة بالدولار — يقف البوت تلقائياً فور الوصول لأي هدف محدد</p></div>
+          <span class="material-symbols-outlined text-silver-bright">shield</span>
+        </header>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="flex flex-col gap-1"><span class="font-label text-xs text-lux-muted">مبلغ الصفقة الثابت ($)</span><input id="fixedStake" type="number" value="0" min="0" step="1" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-sm outline-none"></label>
+          <label class="flex flex-col gap-1"><span class="font-label text-xs text-lux-muted">إيقاف عند المسار (عدد الصفقات)</span><input id="maxTrades" type="number" value="0" min="0" step="1" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-sm outline-none"></label>
+          <label class="flex flex-col gap-1"><span class="font-label text-xs text-profit-green">هدف إيقاف الربح الثابت ($)</span><input id="stopProfit" type="number" value="0" min="0" step="1" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-profit-green/40 text-profit-green font-mono text-sm outline-none"></label>
+          <label class="flex flex-col gap-1"><span class="font-label text-xs text-loss-red">حد إيقاف الخسارة الثابت ($)</span><input id="stopLoss" type="number" value="0" min="0" step="1" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-loss-red/40 text-loss-red font-mono text-sm outline-none"></label>
+        </div>
+        <button type="button" onclick="saveSettings()" class="glass-btn glass-btn-gold w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg"><span class="material-symbols-outlined">save</span><span class="font-label text-sm font-bold" data-i18n="saveBtn">حفظ الإعدادات الثابتة</span></button>
+      </section>
+
+      <section class="glossy-card rounded-2xl border border-silver-pure/45 p-5 flex flex-col items-center gap-4 text-center">
+        <header class="w-full flex items-center justify-between"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="powerSectionTitle">التحكم بالتشغيل والتنفيذ الفعلي</h3><span class="material-symbols-outlined text-gold-bright">bolt</span></header>
+        <div class="relative w-72 h-72 rounded-full overflow-hidden flex items-center justify-center bg-obsidian-void border-2 border-silver-bright/75 shadow-2xl">
+          <img class="lion-face-img absolute inset-0 w-full h-full object-cover scale-105" alt="صورة البوت شبل التداول" referrerpolicy="no-referrer">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/60"></div>
+          <div class="lion-ring-spin pointer-events-none absolute inset-4 rounded-full border border-dashed border-silver-bright/75"></div>
+          <div id="wolfScanLine" class="scan-line-bot hidden"></div>
+          <button id="power" type="button" onclick="startSystem()" class="glass-btn relative z-10 w-32 h-32 rounded-full text-gold-bright flex flex-col items-center justify-center gap-1"><span class="material-symbols-outlined text-3xl">power_settings_new</span><span id="powerText" class="font-label text-sm font-bold" data-i18n="powerStart">تشغيل شبل التداول</span></button>
+        </div>
+        <p id="status" class="font-body text-sm text-loss-red" data-i18n="botIdleStatus">مقفول — لن يعمل البوت ولن ينفذ أي صفقة إلا بعد الاتصال الحقيقي بالسيرفر الموحد</p>
+        <button type="button" onclick="triggerExecuteOrderButton()" class="glass-btn execute-power-btn w-full h-14 px-5 inline-flex items-center justify-center gap-3 rounded-xl"><span class="material-symbols-outlined text-2xl text-gold-bright">bolt</span><span class="font-headline text-base font-bold">دخول الصفقة الآن — تنفيذ فعلي (بعد جلب الحساب)</span></button>
+        <button type="button" onclick="previewLionRoarOnly()" class="glass-btn btn-emerald-pro w-full h-11 px-4 inline-flex items-center justify-center gap-2 rounded-lg"><span class="material-symbols-outlined">volume_up</span><span class="font-label text-xs font-bold" data-i18n="testWinBtn">معاينة حركة وزئير وجه الأسد الحقيقي (بدون تنفيذ صفقة)</span></button>
+      </section>
+
+      <section id="tradeLog" class="glossy-card rounded-2xl border border-silver-pure/35 p-5 flex flex-col gap-3">
+        <header class="flex items-center justify-between">
+          <div class="flex flex-col gap-0.5"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="logTitle">سجل الصفقات الحقيقية</h3><p class="font-body text-xs text-lux-muted" data-i18n="logSub">يسجل الصفقات المنفذة فعلياً بعد جلب الحساب فقط</p></div>
+          <span id="tradeCountBadge" class="px-3 py-1 rounded-full bg-silver-pure/15 border border-silver-pure/45 font-mono text-xs text-silver-bright tabular-nums">0</span>
+        </header>
+        <div id="tradeLogList" class="flex flex-col gap-2">
+          <div id="emptyTradePlaceholder" class="rounded-xl bg-obsidian-void/80 border border-obsidian-border p-5 text-center"><span class="material-symbols-outlined text-lux-muted text-2xl">receipt_long</span><p class="mt-2 text-lux-muted text-xs" data-i18n="noTradesMsg">0 صفقات — لن تُسجل أي صفقة وهمية قبل ربط الحساب</p></div>
+        </div>
+      </section>
+
+      <!-- خصوصية المالك من تحت (تحتوي على رابط السيرفر الأساسي فقط) -->
+      <section id="privateOwnerSection" class="glossy-card rounded-2xl border border-silver-pure/45 p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <div class="flex items-center gap-2"><span class="material-symbols-outlined text-gold-bright">lock</span><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="privacyTitle">إعدادات الخصوصية (للمالك فقط)</h3></div>
+          <span id="ownerStateBadge" class="px-2.5 py-0.5 rounded-full bg-obsidian-void border border-obsidian-border font-mono text-[10px] text-lux-muted">LOCKED</span>
+        </header>
+        <div id="ownerLockView" class="flex flex-col gap-3">
+          <p class="font-body text-xs text-lux-muted">قسم خاص بالمالك في أسفل الصفحة لربط السيرفر الأساسي الموحد وإدارة البوت. الرمز الافتراضي: 0000</p>
+          <div class="flex gap-2">
+            <input id="ownerPinInput" type="password" placeholder="••••" dir="ltr" onkeydown="if(event.key==='Enter')unlockOwnerVault()" class="flex-1 h-11 px-4 rounded-lg bg-obsidian-void border border-obsidian-border text-silver-bright font-mono text-center text-lg tracking-widest outline-none">
+            <button type="button" onclick="unlockOwnerVault()" class="glass-btn glass-btn-gold h-11 px-5 rounded-lg font-label text-sm font-bold">دخول</button>
+          </div>
+        </div>
+        <div id="ownerUnlockedView" class="hidden flex-col gap-4 pt-2 border-t border-obsidian-border">
+          <div class="flex flex-col gap-2.5 bg-obsidian-void/80 p-3.5 rounded-xl border border-obsidian-border">
+            <div class="flex items-center justify-between"><b class="font-title text-xs text-silver-bright">رابط السيرفر الأساسي الموحد (نقطة الاتصال المركزية الوحيدة)</b><span id="savedLinksBadge" class="font-mono text-[10px] text-lux-muted">غير محفوظ</span></div>
+            <input id="serverApiUrl" type="url" oninput="persistOwnerLinks()" placeholder="رابط السيرفر الأساسي: https://your-server.com" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-gold-bright font-mono text-xs outline-none">
+            <input id="ownerAdminKey" type="password" oninput="persistOwnerLinks()" placeholder="مفتاح صلاحيات المالك (Admin Key)" dir="ltr" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-xs outline-none">
+            <label class="flex items-center gap-2 text-xs text-lux-muted cursor-pointer select-none pt-1"><input id="autoConnectSaved" type="checkbox" onchange="persistOwnerLinks()" class="rounded bg-obsidian-void border-obsidian-border text-profit-green focus:ring-0"><span>اتصال وإعادة اتصال تلقائي بالسيرفر الأساسي</span></label>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" onclick="connectServer(false)" class="glass-btn btn-emerald-pro h-10 rounded-lg text-xs font-bold">اتصال ومزامنة السيرفر</button>
+              <button type="button" onclick="disconnectServer()" class="glass-btn btn-danger-pro h-10 rounded-lg text-xs font-bold">قطع الاتصال</button>
+            </div>
+            <button type="button" onclick="clearSavedOwnerLinks()" class="glass-btn h-9 rounded-lg text-[11px] font-bold text-lux-muted">مسح الرابط المحفوظ من هذا الجهاز</button>
+          </div>
+          <div class="flex flex-col gap-2 bg-obsidian-void/80 p-3.5 rounded-xl border border-obsidian-border">
+            <b class="font-title text-xs text-silver-bright">تسمية وتعديل الاستراتيجية الواحدة</b>
+            <input id="editStratName" type="text" placeholder="اسم الاستراتيجية" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text text-xs outline-none">
+            <input id="editStratDesc" type="text" placeholder="وصف وشروط الاستراتيجية" class="w-full h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text text-xs outline-none">
+            <button type="button" onclick="applyCustomStrategy()" class="glass-btn glass-btn-gold h-10 rounded-lg text-xs font-bold">حفظ الاستراتيجية</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="adminRestartBot()" class="glass-btn glass-btn-gold h-10 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1"><span class="material-symbols-outlined text-base">restart_alt</span><span>إعادة تشغيل البوت</span></button>
+            <button type="button" onclick="adminShutdownBot()" class="glass-btn btn-danger-pro h-10 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1"><span class="material-symbols-outlined text-base">power_off</span><span>إطفاء كامل</span></button>
+          </div>
+          <div class="flex flex-col gap-2 bg-obsidian-void/80 p-3.5 rounded-xl border border-obsidian-border">
+            <div class="flex items-center justify-between"><b class="font-title text-xs text-silver-bright">الحسابات المتداولة من السيرفر</b><span id="ownerAccountsCount" class="font-mono text-xs text-profit-green">0</span></div>
+            <div id="ownerAccountsList" class="flex flex-col gap-2 text-xs text-lux-muted"><div class="p-3 rounded-lg bg-obsidian-card border border-obsidian-border text-center">لا توجد حسابات مسجلة حتى يتصل السيرفر</div></div>
+          </div>
+          <div class="flex items-center gap-2 pt-2 border-t border-obsidian-border">
+            <input id="newOwnerPinInput" type="password" placeholder="تعيين رمز خصوصية جديد" dir="ltr" class="flex-1 h-10 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-lux-text font-mono text-xs outline-none">
+            <button type="button" onclick="saveNewOwnerPin()" class="glass-btn glass-btn-gold h-10 px-4 rounded-lg text-xs font-bold">تحديث</button>
+          </div>
+          <button type="button" onclick="lockOwnerVault(false)" class="glass-btn h-10 rounded-lg text-xs font-bold text-lux-muted">قفل الخصوصية</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="text-center py-4 flex flex-col items-center gap-1">
+      <span class="font-label text-sm font-bold text-silver-bright">شبل التداول</span>
+      <p class="font-body text-xs text-lux-muted">شبل التداول © 2026 — GitHub Pages</p>
+    </footer>
+  </div>
+
+  <div id="lionVictoryOverlay" class="hidden pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm">
+    <div id="victoryRoarBanner" class="opacity-0 mb-4 px-6 py-2 rounded-full bg-obsidian-card/95 border-2 border-gold-bright text-gold-bright font-display text-xl font-bold shadow-2xl">زئير الأسد الحقيقي! صفقة رابحة 🦁🔥</div>
+    <div id="victoryRealLionBox" class="w-72 h-72 sm:w-80 sm:h-80 rounded-full overflow-hidden border-4 border-gold-bright shadow-[0_0_60px_rgba(245,196,67,0.95)] bg-obsidian-void"><img id="victoryRealLionImg" class="w-full h-full object-cover object-center" alt="صورة البوت" referrerpolicy="no-referrer"></div>
+  </div>
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 pointer-events-none z-50 px-5 py-3 rounded-xl backdrop-blur-md bg-obsidian-elevated/95 border border-silver-bright text-lux-text font-body text-sm transition-all duration-200 shadow-xl shadow-black/80"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var LION_FACE_URL = 'https://upload.wikimedia.org/wikipedia/commons/4/47/African_Lion_Panthera_leo_Male_Pittsburgh_2800px_adjusted.jpg';
+      var LION_ROAR_OPEN_URL = 'https://upload.wikimedia.org/wikipedia/commons/2/2c/Roaring_lion_%28Unsplash%29.jpg';
+      var FALLBACK_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#0A0A0D"/><circle cx="40" cy="40" r="30" fill="#94A3B8"/><text x="40" y="48" font-size="30" text-anchor="middle">🦁</text></svg>');
+      var OWNER_CONFIG_KEY = 'shiblOwnerUnifiedConfig_v1';
+
+      function byId(id) { return document.getElementById(id); }
+      function setText(id, txt) { var el = byId(id); if (el) el.textContent = String(txt); }
+      function setImgSafe(img, url) { if (!img) return; img.src = url; img.onerror = function () { img.onerror = null; img.src = FALLBACK_SVG; }; }
+      document.querySelectorAll('.lion-face-img').forEach(function (img) { setImgSafe(img, LION_FACE_URL); });
+      setImgSafe(byId('candleLionImg'), LION_FACE_URL);
+
+      var STANDARD_PAIRS = ['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','NZD/USD','EUR/GBP','EUR/JPY','GBP/JPY','AUD/JPY','EUR/AUD','GBP/CHF','XAU/USD','XAG/USD','BTC/USD','ETH/USD'];
+      var OTC_PAIRS = ['EUR/USD OTC','GBP/USD OTC','USD/JPY OTC','USD/CHF OTC','AUD/USD OTC','USD/CAD OTC','NZD/USD OTC','EUR/GBP OTC','EUR/JPY OTC','GBP/JPY OTC','AUD/JPY OTC','EUR/AUD OTC','USD/BRL OTC','USD/INR OTC','USD/PKR OTC','USD/TRY OTC','USD/IDR OTC','USD/MXN OTC','XAU/USD OTC','BTC/USD OTC'];
+      var activeMarketFile = 'STANDARD', activeTimeframeMins = 1, plannedPair = '', plannedDirection = '', lastTriggerKey = '';
+      var accountMode = 'DEMO', serverConnected = false, accountSynced = false, serverApiBase = '', serverWsUrl = '', serverPlatformUrl = '', serverSocket = null;
+      var running = false, engineTimer = null, lionMoveTimer = null, lionBusy = false, audioCtx = null, keepAliveSource = null, wakeLockObj = null, toastTimer = null;
+      var reconnectTimer = null, reconnectAttempts = 0, manualDisconnect = false;
+      var tradeCount = 0, winCount = 0, lossCount = 0, winAmount = 0, lossAmount = 0, sessionProfit = 0, lastVerifiedBalance = null, ownerPin = '0000', currentLang = 'ar';
+      var activeTradeNodeIdx = -1, lionNodeStep = 0;
+
+      var I18N = {
+        ar: { brandTitle:'شبل التداول', brandSub:'التحليل الشبكي الكوني', disconnected:'غير متصل', connected:'متصل', serverStatusTitle:'حالة السيرفر الموحد ونوع الحساب', srvLinkLabel:'السيرفر', accModeLabel:'نوع الحساب', accFetchLabel:'مزامنة الحساب', notSyncedShort:'بانتظار السيرفر', syncedShort:'متزامن', reloadLoginBtn:'فتح / تحديث المنصة', extTabBtn:'تبويب مستقل', fullscreenBtn:'تكبير', collapseBtn:'طيّ', heroDesc:'شبكة الكرة الأرضية للتحليلات الكونية — يعمل التنفيذ الفعلي فقط بعد الاتصال الحقيقي بالسيرفر الموحد', lionReady:'بانتظار الاتصال الحقيقي بالسيرفر الموحد', kpiTitle:'العدادات الحية', awaitingServer:'غير مسجل — الأرقام 0.00', profitLabel:'صافي الأرباح', tfStatLabel:'فريم التداول', stakeStatLabel:'مبلغ الصفقة الثابت', selectAccTypeTitle:'اختر نوع الحساب (ديمو أو لايف):', demoAcc:'حساب ديمو (DEMO)', liveAcc:'حساب لايف (LIVE)', navGlobe:'الشبكة', navPlatform:'المنصة', navScanner:'الأزواج', navRisk:'المخاطر', platTitle:'منصة التداول (إدارة السيرفر الموحد)', globeTitle:'شبكة الكرة الأرضية والتحليلات الكونية', globeSub:'مسح الشبكة العالمية ونبض الأسواق المباشر', engineReady:'الشبكة الكونية جاهزة — بانتظار جلب الحساب', entryToneBtn:'نغمة التنفيذ', winToneBtn:'نغمة الربح', scannerTitle:'ملفات الأزواج (عادي وOTC) والفريمات', scannerSub:'يستقبل الإشارات الحقيقية من السيرفر الموحد فقط — لا يوجد تخمين وهمي', stopped:'بانتظار الحساب', scannerIdleMsg:'لن يبدأ البوت أو ينفذ أي صفقة وهمية إلا بعد الاتصال الحقيقي بالسيرفر الموحد وجلب بيانات الحساب', strategiesTitle:'استراتيجية التداول (واحدة فقط)', strategiesSub:'تُضبط وتُسمى من إعدادات الخصوصية للمالك', settingsTitle:'المخاطر الثابتة وإيقاف المسار التلقائي', saveBtn:'حفظ الإعدادات الثابتة', powerSectionTitle:'التحكم بالتشغيل والتنفيذ الفعلي', powerStart:'تشغيل شبل التداول', powerRunning:'شبل التداول يعمل 24/7', botIdleStatus:'مقفول — لن يعمل البوت ولن ينفذ أي صفقة إلا بعد الاتصال الحقيقي بالسيرفر الموحد', testWinBtn:'معاينة حركة وزئير وجه الأسد الحقيقي (بدون تنفيذ صفقة)', logTitle:'سجل الصفقات الحقيقية', logSub:'يسجل الصفقات المنفذة فعلياً بعد جلب الحساب فقط', noTradesMsg:'0 صفقات — لن تُسجل أي صفقة وهمية قبل ربط الحساب', privacyTitle:'إعدادات الخصوصية (للمالك فقط)' },
+        en: { brandTitle:'Shibl Trading', brandSub:'Global Quant Grid', disconnected:'Disconnected', connected:'Connected', serverStatusTitle:'Unified Server & Account Mode', srvLinkLabel:'Server', accModeLabel:'Account Type', accFetchLabel:'Account Sync', notSyncedShort:'Awaiting Server', syncedShort:'Synced', reloadLoginBtn:'Open / Reload Platform', extTabBtn:'New Tab', fullscreenBtn:'Expand', collapseBtn:'Collapse', heroDesc:'3D Globe Analytics Network — live execution activates only after unified server sync', lionReady:'Awaiting Unified Server Sync', kpiTitle:'Live Counters', awaitingServer:'Not Synced — $0.00', profitLabel:'Net Profit', tfStatLabel:'Timeframe', stakeStatLabel:'Fixed Stake', selectAccTypeTitle:'Select Account Type (DEMO or LIVE):', demoAcc:'Demo Account (DEMO)', liveAcc:'Live Account (LIVE)', navGlobe:'Globe', navPlatform:'Platform', navScanner:'Pairs', navRisk:'Risk', platTitle:'Trading Platform (Unified Server)', globeTitle:'3D Earth Network & Quant Analytics', globeSub:'Global spherical mesh & live spectrum waves', engineReady:'Globe network ready — awaiting account sync', entryToneBtn:'Execute Tone', winToneBtn:'Win Tone', scannerTitle:'Pair Files (Standard & OTC) & Timeframes', scannerSub:'Uses verified server signals after account sync — zero random guessing', stopped:'Locked (No Account)', scannerIdleMsg:'Bot will not start or execute any trades until verified central server connection', strategiesTitle:'Trading Strategy (Single Slot)', strategiesSub:'Configured from Owner Privacy Settings', settingsTitle:'Fixed Risk & Auto-Stop Targets ($)', saveBtn:'Save Fixed Settings', powerSectionTitle:'Bot Control & Verified Execution', powerStart:'Start Shibl Trading', powerRunning:'Shibl Trading Active 24/7', botIdleStatus:'Locked — Requires verified central server connection and account sync', testWinBtn:'Preview Lion Face Roar (Visual Only — No Trade)', logTitle:'Real Trade Log', logSub:'Logs verified trades only after account sync', noTradesMsg:'0 trades — no fake trades recorded before account sync', privacyTitle:'Owner Privacy Settings (Owner Only)' }
+      };
+
+      function parseValidUrl(str, allowed) { try { var u = new URL(String(str || '').trim()); return (!allowed || allowed.indexOf(u.protocol) !== -1) ? u : null; } catch (e) { return null; } }
+      function notify(msg) { var el = byId('toast'); if (!el) return; el.textContent = String(msg || ''); el.classList.remove('translate-y-24', 'opacity-0'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.add('translate-y-24', 'opacity-0'); }, 3000); }
+      function normalizeMode(m) { var u = String(m || '').toUpperCase(); return (u === 'LIVE' || u === 'REAL') ? 'LIVE' : 'DEMO'; }
+
+      function syncAllStatusViews() {
+        var d = I18N[currentLang], isLive = accountMode === 'LIVE';
+        var dot = byId('connectionDot'), pt = byId('connectionPillText'), sp = byId('srvStatePill'), mp = byId('srvModePill'), syp = byId('srvSyncPill'), st = byId('serverAccountSummaryTag'), mh = byId('modeHeaderTag'), pb = byId('platConnBadge'), pld = byId('platLiveDot');
+        if (dot) { dot.classList.toggle('bg-profit-green', serverConnected); dot.classList.toggle('bg-loss-red', !serverConnected); }
+        if (pld) { pld.classList.toggle('bg-profit-green', serverConnected); pld.classList.toggle('bg-gold-pure', !serverConnected); }
+        if (pt) { pt.textContent = serverConnected ? d.connected : d.disconnected; pt.className = 'font-label text-[11px] font-bold ' + (serverConnected ? 'text-profit-green' : 'text-loss-red'); }
+        if (sp) { sp.textContent = serverConnected ? d.connected : d.disconnected; sp.className = 'font-label text-xs font-bold ' + (serverConnected ? 'text-profit-green' : 'text-loss-red'); }
+        if (mp) { mp.textContent = accountMode; mp.className = 'font-mono text-xs font-bold ' + (isLive ? 'text-profit-green' : 'text-gold-bright'); }
+        if (mh) { mh.textContent = accountMode; mh.className = isLive ? 'px-2 py-0.5 rounded bg-profit-green/20 border border-profit-green/60 font-mono text-[10px] font-bold text-profit-green' : 'px-2 py-0.5 rounded bg-silver-pure/20 border border-silver-pure/50 font-mono text-[10px] font-bold text-silver-bright'; }
+        if (syp) { syp.textContent = accountSynced ? d.syncedShort : d.notSyncedShort; syp.className = 'font-label text-xs font-bold ' + (accountSynced ? 'text-profit-green' : 'text-loss-red'); }
+        if (pb) { pb.textContent = accountSynced ? ((currentLang === 'ar' ? 'متصل' : 'LIVE') + ' (' + accountMode + ')') : (serverConnected ? (d.connected + ' • ' + d.notSyncedShort) : d.disconnected); pb.className = 'px-2 py-0.5 rounded bg-obsidian-void text-[10px] ' + (accountSynced ? 'text-profit-green' : 'text-loss-red'); }
+        if (st) { st.textContent = (serverConnected ? 'ONLINE' : 'OFFLINE') + ' • ' + accountMode; st.className = serverConnected ? 'px-2.5 py-1 rounded-full bg-profit-green/15 border border-profit-green/50 font-mono text-[10px] font-bold text-profit-green' : 'px-2.5 py-1 rounded-full bg-loss-red/15 border border-loss-red/40 font-mono text-[10px] font-bold text-loss-red'; }
+      }
+
+      function updateSavedLinksBadge(has) { var b = byId('savedLinksBadge'); if (!b) return; b.textContent = has ? 'محفوظ نهائياً على جهازك' : 'غير محفوظ'; b.className = 'font-mono text-[10px] ' + (has ? 'text-profit-green' : 'text-lux-muted'); }
+      window.persistOwnerLinks = function () {
+        try {
+          var cfg = { apiUrl: byId('serverApiUrl') ? byId('serverApiUrl').value.trim() : '', adminKey: byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : '', autoConnect: byId('autoConnectSaved') ? !!byId('autoConnectSaved').checked : false };
+          localStorage.setItem(OWNER_CONFIG_KEY, JSON.stringify(cfg));
+          updateSavedLinksBadge(!!cfg.apiUrl);
+        } catch (e) {}
+      };
+      window.clearSavedOwnerLinks = function () {
+        try { localStorage.removeItem(OWNER_CONFIG_KEY); } catch (e) {}
+        if (byId('serverApiUrl')) byId('serverApiUrl').value = '';
+        if (byId('ownerAdminKey')) byId('ownerAdminKey').value = '';
+        if (byId('autoConnectSaved')) byId('autoConnectSaved').checked = false;
+        serverApiBase = ''; updateSavedLinksBadge(false); window.disconnectServer();
+      };
+
+      function loadSavedOwnerConfig() {
+        try {
+          var sp = localStorage.getItem('shiblTradingPin'); if (sp) ownerPin = sp;
+          var ss = localStorage.getItem('shiblMainStrategy'); if (ss) { var so = JSON.parse(ss); if (so && so.name) setText('mainStratName', so.name); if (so && so.desc) setText('mainStratDesc', so.desc); }
+          var sr = localStorage.getItem('shiblFixedRisk'); if (sr) { var ro = JSON.parse(sr); if (ro) { if (byId('fixedStake')) byId('fixedStake').value = ro.fixedStake || 0; if (byId('maxTrades')) byId('maxTrades').value = ro.maxTrades || 0; if (byId('stopProfit')) byId('stopProfit').value = ro.stopProfit || 0; if (byId('stopLoss')) byId('stopLoss').value = ro.stopLoss || 0; setText('stakeStat', '$' + Number(ro.fixedStake || 0).toFixed(2)); } }
+          var rawCfg = localStorage.getItem(OWNER_CONFIG_KEY);
+          if (rawCfg) {
+            var cfg = JSON.parse(rawCfg);
+            if (cfg && cfg.apiUrl) { if (byId('serverApiUrl')) byId('serverApiUrl').value = cfg.apiUrl; var au = parseValidUrl(cfg.apiUrl, ['https:', 'http:']); if (au) serverApiBase = au.origin + au.pathname.replace(/\/$/, ''); }
+            if (cfg && cfg.adminKey && byId('ownerAdminKey')) byId('ownerAdminKey').value = cfg.adminKey;
+            if (cfg && byId('autoConnectSaved')) byId('autoConnectSaved').checked = !!cfg.autoConnect;
+            updateSavedLinksBadge(!!(cfg && cfg.apiUrl));
+            if (cfg && cfg.autoConnect && serverApiBase) setTimeout(function () { window.connectServer(true); }, 500);
+          }
+        } catch (e) {}
+      }
+
+      // كرة التحليلات الكونية ثلاثية الأبعاد
+      var globeNodes = [], globeAngle = 0;
+      (function () {
+        var total = 38, ga = Math.PI * (3 - Math.sqrt(5));
+        for (var i = 0; i < total; i++) { var y = 1 - (i / (total - 1)) * 2, r = Math.sqrt(Math.max(0, 1 - y * y)), th = ga * i; globeNodes.push({ x: Math.cos(th) * r, y: y, z: Math.sin(th) * r, px: 0, py: 0, pz: 0 }); }
+      })();
+      (function startGlobeLoop() {
+        var canvas = byId('globeAnalyticsCanvas'); if (!canvas) return;
+        var ctx = canvas.getContext('2d');
+        function p3d(x, y, z, ry, tx, cx, cy, rad) { var x1 = x * Math.cos(ry) - z * Math.sin(ry), z1 = x * Math.sin(ry) + z * Math.cos(ry), y2 = y * Math.cos(tx) - z1 * Math.sin(tx), z2 = y * Math.sin(tx) + z1 * Math.cos(tx), s = 2.6 / (2.6 - z2 * .65); return { x: cx + x1 * rad * s, y: cy + y2 * rad * s, z: z2 }; }
+        function draw(ts) {
+          var rect = canvas.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            var dpr = window.devicePixelRatio || 1;
+            if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) { canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr); }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            var w = rect.width, h = rect.height, t = ts / 1000, cx = w * .5, cy = h * .48, rad = Math.min(w, h) * .34, tx = .32;
+            globeAngle += running ? .0055 : .0022;
+            ctx.clearRect(0, 0, w, h);
+            var atm = ctx.createRadialGradient(cx, cy, rad * .3, cx, cy, rad * 1.45);
+            atm.addColorStop(0, 'rgba(203,213,225,.14)'); atm.addColorStop(.6, 'rgba(245,196,67,.07)'); atm.addColorStop(1, 'rgba(3,3,4,0)');
+            ctx.fillStyle = atm; ctx.beginPath(); ctx.arc(cx, cy, rad * 1.45, 0, Math.PI * 2); ctx.fill();
+            [-60,-30,0,30,60].forEach(function (deg) {
+              var phi = deg * Math.PI / 180, yr = Math.sin(phi), rr = Math.cos(phi); ctx.beginPath();
+              for (var a = 0; a <= 36; a++) { var th = a / 36 * Math.PI * 2, p = p3d(Math.cos(th) * rr, yr, Math.sin(th) * rr, globeAngle, tx, cx, cy, rad); if (a === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
+              ctx.strokeStyle = deg === 0 ? 'rgba(245,196,67,.5)' : 'rgba(203,213,225,.22)'; ctx.lineWidth = deg === 0 ? 1.4 : .9; ctx.stroke();
+            });
+            for (var m = 0; m < 6; m++) {
+              var lon = m * Math.PI / 6; ctx.beginPath();
+              for (var s = 0; s <= 36; s++) { var lat = s / 36 * Math.PI * 2, pL = p3d(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon), globeAngle, tx, cx, cy, rad); if (s === 0) ctx.moveTo(pL.x, pL.y); else ctx.lineTo(pL.x, pL.y); }
+              ctx.strokeStyle = 'rgba(203,213,225,.2)'; ctx.lineWidth = .85; ctx.stroke();
+            }
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(-.22); ctx.strokeStyle = 'rgba(22,230,154,.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.28, rad * .36, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.rotate(.48); ctx.strokeStyle = 'rgba(245,196,67,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, rad * 1.22, rad * .3, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+            globeNodes.forEach(function (n) { var p = p3d(n.x, n.y, n.z, globeAngle, tx, cx, cy, rad); n.px = p.x; n.py = p.y; n.pz = p.z; });
+            for (var i = 0; i < globeNodes.length; i++) {
+              var a = globeNodes[i]; if (a.pz < -.25) continue;
+              for (var j = i + 1; j < globeNodes.length; j++) {
+                var b = globeNodes[j]; if (b.pz < -.25) continue;
+                var dx = a.px - b.px, dy = a.py - b.py;
+                if (dx * dx + dy * dy < (rad * .72) * (rad * .72)) { ctx.strokeStyle = (i === activeTradeNodeIdx || j === activeTradeNodeIdx) ? 'rgba(22,230,154,.85)' : 'rgba(226,232,240,.28)'; ctx.lineWidth = (i === activeTradeNodeIdx || j === activeTradeNodeIdx) ? 1.5 : .7; ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke(); }
+              }
+            }
+            globeNodes.forEach(function (n, idx) {
+              var front = n.pz > 0, isT = idx === activeTradeNodeIdx;
+              ctx.fillStyle = isT ? '#16E69A' : (front ? '#FFE58F' : 'rgba(148,163,184,.35)');
+              ctx.beginPath(); ctx.arc(n.px, n.py, isT ? 4.5 : (front ? 2.5 : 1.5), 0, Math.PI * 2); ctx.fill();
+              if (isT) { ctx.strokeStyle = '#16E69A'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(n.px, n.py, 10 + Math.sin(t * 4) * 3, 0, Math.PI * 2); ctx.stroke(); }
+            });
+            ctx.beginPath(); for (var x = 0; x <= w; x += 6) { var yw = h * .86 + Math.sin(x * .035 + t * 1.5) * 7 + Math.cos(x * .018 - t * 1.1) * 4; if (x === 0) ctx.moveTo(x, yw); else ctx.lineTo(x, yw); }
+            ctx.strokeStyle = 'rgba(22,230,154,.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.beginPath(); for (var x2 = 0; x2 <= w; x2 += 6) { var yw2 = h * .88 + Math.cos(x2 * .028 - t * 1.3) * 6; if (x2 === 0) ctx.moveTo(x2, yw2); else ctx.lineTo(x2, yw2); }
+            ctx.strokeStyle = 'rgba(245,196,67,.55)'; ctx.lineWidth = 1.2; ctx.stroke();
+          }
+          requestAnimationFrame(draw);
+        }
+        requestAnimationFrame(draw);
+      })();
+
+      function moveLionAcrossGlobe(idx) {
+        var lion = byId('globeLionTracker'), r = byId('candleCipherReadout'); if (!lion || !globeNodes.length) return;
+        var front = globeNodes.filter(function (n) { return n.pz > .1; }), chosen = (typeof idx === 'number' && globeNodes[idx]) ? globeNodes[idx] : (front.length ? front[lionNodeStep % front.length] : globeNodes[0]);
+        lionNodeStep += 1; var st = byId('globeStage');
+        if (st && chosen.px > 0 && st.clientWidth > 0 && st.clientHeight > 0) { lion.style.left = Math.max(12, Math.min(88, chosen.px / st.clientWidth * 100)).toFixed(1) + '%'; lion.style.top = Math.max(22, Math.min(78, chosen.py / st.clientHeight * 100)).toFixed(1) + '%'; }
+        if (r && running && plannedPair) r.textContent = 'GLOBE NODE • ' + activeTimeframeMins + 'M • ' + plannedPair;
+      }
+
+      function updateSilverStrips() {
+        var net = (sessionProfit >= 0 ? '$' : '-$') + Math.abs(sessionProfit).toFixed(2), w = winCount + ' (+$' + winAmount.toFixed(2) + ')', l = lossCount + ' (-$' + lossAmount.toFixed(2) + ')';
+        setText('topTradesCount', tradeCount); setText('topWinsText', w); setText('topLossesText', l); setText('topNetPrice', net);
+        setText('platTradesCount', tradeCount); setText('platWinsText', w); setText('platLossesText', l); setText('platNetPrice', net);
+      }
+
+      window.toggleLanguage = function () {
+        currentLang = currentLang === 'ar' ? 'en' : 'ar';
+        document.documentElement.lang = currentLang; document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+        setText('langSwitchBtn', currentLang === 'ar' ? 'EN' : 'عربي');
+        var dict = I18N[currentLang];
+        document.querySelectorAll('[data-i18n]').forEach(function (el) { var k = el.getAttribute('data-i18n'); if (dict[k]) el.textContent = dict[k]; });
+        setText('powerText', running ? dict.powerRunning : dict.powerStart);
+        updateCapitalLabelMode(); syncAllStatusViews();
+      };
+      function updateCapitalLabelMode() {
+        setText('capitalLabelTitle', currentLang === 'ar' ? (accountMode === 'DEMO' ? 'رصيد الحساب (DEMO)' : 'رصيد الحساب اللايف (LIVE)') : (accountMode === 'DEMO' ? 'Account Balance (DEMO)' : 'Live Account Balance (LIVE)'));
+      }
+
+      function getServerManagedPlatformUrl() { if (serverPlatformUrl) return serverPlatformUrl; if (serverApiBase && serverConnected) return serverApiBase + '/api/platform-proxy'; return ''; }
+      window.openPlatformInsideBotWindow = function () {
+        var url = getServerManagedPlatformUrl();
+        if (!serverConnected || !url) { notify('اربط السيرفر الأساسي من خصوصية المالك أولاً'); return; }
+        var ifr = byId('platformIframe'), col = byId('inBotPlatformCollapsed'), wel = byId('platformWelcomeBox');
+        if (col) col.classList.add('hidden');
+        if (wel) wel.classList.add('hidden');
+        if (ifr) { ifr.classList.remove('hidden'); ifr.src = url; }
+        notify('تم تحديث المنصة عبر السيرفر الموحد');
+      };
+      window.openPlatformExternalTab = function () { var url = getServerManagedPlatformUrl(); if (!serverConnected || !url) { notify('اربط السيرفر الأساسي أولاً'); return; } window.open(url, '_blank', 'noopener,noreferrer'); };
+      window.togglePlatformVisibility = function () {
+        var ifr = byId('platformIframe'), col = byId('inBotPlatformCollapsed'), wel = byId('platformWelcomeBox'), box = byId('inBotPlatformBox'), btn = byId('toggleWinBtn');
+        if (!ifr || !col || !box) return;
+        if (col.classList.contains('hidden')) { ifr.classList.add('hidden'); if (wel) wel.classList.add('hidden'); col.classList.remove('hidden'); if (!box.classList.contains('fixed')) box.style.height = '180px'; if (btn) btn.textContent = currentLang === 'ar' ? 'إظهار' : 'Show'; }
+        else { col.classList.add('hidden'); if (ifr.getAttribute('src')) ifr.classList.remove('hidden'); else if (wel) wel.classList.remove('hidden'); if (!box.classList.contains('fixed')) box.style.height = '500px'; if (btn) btn.textContent = I18N[currentLang].collapseBtn; }
+      };
+      window.togglePlatformFullscreen = function () {
+        var box = byId('inBotPlatformBox'); if (!box) return;
+        box.className = box.classList.contains('fixed') ? 'relative w-full h-[500px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden' : 'fixed inset-3 z-50 rounded-2xl border-2 border-silver-bright bg-obsidian-void flex flex-col items-center justify-center overflow-hidden shadow-2xl';
+        box.style.height = '';
+      };
+
+      async function enableScreenAndAudioKeepAlive() {
+        var ctx = getAudioCtx();
+        if (ctx && !keepAliveSource) { try { var o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = .0001; o.connect(g); g.connect(ctx.destination); o.start(); keepAliveSource = o; } catch (e) {} }
+        if ('mediaSession' in navigator) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'شبل التداول — نشط', artist: 'Shibl Trading' }); } catch (e) {} }
+        if ('wakeLock' in navigator && !wakeLockObj) { try { wakeLockObj = await navigator.wakeLock.request('screen'); } catch (e) {} }
+      }
+      function disableScreenAndAudioKeepAlive() {
+        if (keepAliveSource) { try { keepAliveSource.stop(); } catch (e) {} keepAliveSource = null; }
+        if (wakeLockObj) { try { wakeLockObj.release(); } catch (e) {} wakeLockObj = null; }
+      }
+      function flashOpenMouthLionFace() { var c = byId('candleLionImg'); if (c) setImgSafe(c, LION_ROAR_OPEN_URL); setTimeout(function () { if (c) setImgSafe(c, LION_FACE_URL); }, 2800); }
+      function getCurrentPairsList() { return activeMarketFile === 'OTC' ? OTC_PAIRS : STANDARD_PAIRS; }
+      function renderPairChips() {
+        var w = byId('pairChipsWrap'); if (!w) return; w.innerHTML = '';
+        getCurrentPairsList().forEach(function (pair) {
+          var c = document.createElement('div'), sel = running && accountSynced && pair === plannedPair;
+          c.className = 'px-2 py-1.5 rounded-lg border text-center font-mono text-[10px] transition-all ' + (sel ? 'bg-[#5A3802] border-2 border-gold-bright text-white font-bold shadow-[0_0_16px_rgba(245,196,67,0.75)]' : 'bg-obsidian-void/80 border-obsidian-border text-lux-muted/75');
+          c.textContent = pair; w.appendChild(c);
+        });
+      }
+      renderPairChips();
+
+      window.selectMarketFile = function (f) {
+        activeMarketFile = f === 'OTC' ? 'OTC' : 'STANDARD';
+        var bs = byId('btnStandardFile'), bo = byId('btnOtcFile');
+        if (bs) { bs.classList.toggle('glass-btn-active', activeMarketFile === 'STANDARD'); bs.classList.toggle('text-lux-muted', activeMarketFile !== 'STANDARD'); }
+        if (bo) { bo.classList.toggle('glass-btn-active', activeMarketFile === 'OTC'); bo.classList.toggle('text-lux-muted', activeMarketFile !== 'OTC'); }
+        renderPairChips(); notify(activeMarketFile === 'OTC' ? 'ملف أزواج OTC' : 'ملف الأزواج العادية');
+      };
+      window.selectTimeframe = function (mins, btn) {
+        activeTimeframeMins = mins; setText('tfStat', mins + 'M');
+        document.querySelectorAll('.tf-btn').forEach(function (b) { b.classList.remove('glass-btn-active'); b.classList.add('text-lux-muted'); });
+        if (btn) { btn.classList.remove('text-lux-muted'); btn.classList.add('glass-btn-active'); }
+        setText('activePairLabel', (accountSynced && plannedPair ? plannedPair : 'GLOBE IDLE') + ' • ' + mins + 'M');
+        notify('تم تحديد فريم ' + mins + ' دقيقة');
+      };
+      function updateClock() { setText('liveClock', new Date().toLocaleTimeString('en-GB', { hour12: false })); }
+      function getAudioCtx() { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; if (!audioCtx) audioCtx = new C(); if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {}); return audioCtx; }
+
+      window.playEntryTone = function () {
+        var ctx = getAudioCtx(); if (!ctx) return; var now = ctx.currentTime, sub = ctx.createOscillator(), sg = ctx.createGain();
+        sub.type = 'sine'; sub.frequency.setValueAtTime(140, now); sub.frequency.exponentialRampToValueAtTime(52, now + .18);
+        sg.gain.setValueAtTime(.38, now); sg.gain.exponentialRampToValueAtTime(.001, now + .2);
+        sub.connect(sg); sg.connect(ctx.destination); sub.start(now); sub.stop(now + .22);
+        [659.25,880,1174.66].forEach(function (f, i) { var o = ctx.createOscillator(), g = ctx.createGain(), t = now + i * .08; o.type = 'triangle'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(.3, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + .32); });
+      };
+      window.playWinTone = function () {
+        var ctx = getAudioCtx(); if (!ctx) return; var now = ctx.currentTime;
+        [523.25,659.25,783.99,1046.5].forEach(function (f, i) { var o = ctx.createOscillator(), g = ctx.createGain(), t = now + i * .08; o.type = 'triangle'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(.24, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .48); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + .5); });
+      };
+      function playLionRoarAndHowl() {
+        var ctx = getAudioCtx(); if (!ctx) return; var now = ctx.currentTime, bs = Math.floor(ctx.sampleRate * 2.2), nb = ctx.createBuffer(1, bs, ctx.sampleRate), out = nb.getChannelData(0), lo = 0;
+        for (var i = 0; i < bs; i++) { var w = Math.random() * 2 - 1; out[i] = (lo + .06 * w) / 1.06; lo = out[i]; }
+        var br = ctx.createBufferSource(); br.buffer = nb; var bf = ctx.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.setValueAtTime(340, now); bf.frequency.exponentialRampToValueAtTime(760, now + .35); bf.frequency.exponentialRampToValueAtTime(220, now + 2.1); bf.Q.value = 1.8;
+        var bg = ctx.createGain(); bg.gain.setValueAtTime(.001, now); bg.gain.linearRampToValueAtTime(.36, now + .14); bg.gain.linearRampToValueAtTime(.28, now + .9); bg.gain.exponentialRampToValueAtTime(.001, now + 2.15); br.connect(bf); bf.connect(bg); bg.connect(ctx.destination);
+        var s = ctx.createOscillator(), th = ctx.createOscillator(), rp = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), lp = ctx.createBiquadFilter(), m = ctx.createGain();
+        s.type = 'sawtooth'; th.type = 'sawtooth'; rp.type = 'triangle';
+        s.frequency.setValueAtTime(102, now); s.frequency.exponentialRampToValueAtTime(175, now + .25); s.frequency.exponentialRampToValueAtTime(80, now + 1.15); s.frequency.exponentialRampToValueAtTime(145, now + 1.38); s.frequency.exponentialRampToValueAtTime(62, now + 2.1);
+        th.frequency.setValueAtTime(155, now); th.frequency.exponentialRampToValueAtTime(245, now + .28); th.frequency.exponentialRampToValueAtTime(115, now + 1.15); th.frequency.exponentialRampToValueAtTime(195, now + 1.38); th.frequency.exponentialRampToValueAtTime(86, now + 2.1);
+        rp.frequency.setValueAtTime(64, now); rp.frequency.linearRampToValueAtTime(52, now + 2.1); lfo.frequency.setValueAtTime(22, now); lg.gain.setValueAtTime(16, now); lfo.connect(lg); lg.connect(s.frequency); lg.connect(th.frequency);
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(580, now); lp.frequency.exponentialRampToValueAtTime(980, now + .3); lp.frequency.exponentialRampToValueAtTime(340, now + 2.1); lp.Q.value = 2.6;
+        m.gain.setValueAtTime(.001, now); m.gain.linearRampToValueAtTime(.48, now + .14); m.gain.setValueAtTime(.4, now + .95); m.gain.linearRampToValueAtTime(.48, now + 1.38); m.gain.exponentialRampToValueAtTime(.001, now + 2.15);
+        s.connect(lp); th.connect(lp); rp.connect(lp); lp.connect(m); m.connect(ctx.destination);
+        br.start(now); s.start(now); th.start(now); rp.start(now); lfo.start(now); br.stop(now + 2.18); s.stop(now + 2.18); th.stop(now + 2.18); rp.stop(now + 2.18); lfo.stop(now + 2.18);
+      }
+      function triggerRealLionVictory(isPreview) {
+        if (lionBusy) return; lionBusy = true;
+        var ov = byId('lionVictoryOverlay'), box = byId('victoryRealLionBox'), img = byId('victoryRealLionImg'), ban = byId('victoryRoarBanner'), pl = byId('lionPoseLabel');
+        if (!ov || !box || !img) { lionBusy = false; return; }
+        window.playWinTone(); flashOpenMouthLionFace(); setImgSafe(img, LION_FACE_URL); ov.classList.remove('hidden');
+        if (ban) { ban.textContent = isPreview ? 'معاينة زئير وجه الأسد الحقيقي (بدون صفقة) 🦁' : 'زاد رصيد الحساب! زئير الأسد الحقيقي 🦁🔥'; ban.style.opacity = '0'; }
+        box.classList.remove('real-lion-sprint', 'real-lion-charge-roar'); void box.offsetWidth; box.classList.add('real-lion-sprint');
+        if (pl) pl.textContent = 'وجه الأسد يتحرك فوق المتصفح!';
+        setTimeout(function () { setImgSafe(img, LION_ROAR_OPEN_URL); box.classList.remove('real-lion-sprint'); void box.offsetWidth; box.classList.add('real-lion-charge-roar'); if (ban) { ban.style.transition = 'opacity .25s ease'; ban.style.opacity = '1'; } if (pl) pl.textContent = 'وجه الأسد يقترب ويفتح فمه ويعوي!'; playLionRoarAndHowl(); }, 1800);
+        setTimeout(function () { ov.classList.add('hidden'); box.classList.remove('real-lion-charge-roar'); if (pl) pl.textContent = accountSynced ? 'الحساب مسجل — الأسد يراقب الشبكة' : I18N[currentLang].lionReady; lionBusy = false; }, 4800);
+      }
+      window.previewLionRoarOnly = function () { getAudioCtx(); triggerRealLionVictory(true); };
+
+      function checkFixedAutoStops() {
+        if (!running) return;
+        var mt = Number(byId('maxTrades') ? byId('maxTrades').value : 0) || 0, sp = Number(byId('stopProfit') ? byId('stopProfit').value : 0) || 0, sl = Number(byId('stopLoss') ? byId('stopLoss').value : 0) || 0;
+        if (mt > 0 && tradeCount >= mt) { window.startSystem(); notify('توقف تلقائي: وصل للمسار (' + mt + ')'); }
+        else if (sp > 0 && sessionProfit >= sp) { window.startSystem(); notify('توقف تلقائي: حقق الربح الثابت ($' + sp + ')'); }
+        else if (sl > 0 && sessionProfit <= -sl) { window.startSystem(); notify('توقف تلقائي: وصل للخسارة الثابتة (-$' + sl + ')'); }
+      }
+      function appendTradeRow(tr) {
+        if (!accountSynced) return;
+        var list = byId('tradeLogList'), emp = byId('emptyTradePlaceholder'); if (!list) return;
+        if (emp) emp.remove(); tradeCount += 1; setText('tradeCountBadge', tradeCount); updateSilverStrips();
+        var row = document.createElement('div'); row.className = 'rounded-xl bg-obsidian-void/90 border border-obsidian-border px-4 py-3 flex items-center justify-between gap-2';
+        var l = document.createElement('div'); l.className = 'flex flex-col gap-0.5';
+        var tt = document.createElement('strong'); tt.className = 'font-mono text-xs text-gold-bright'; tt.textContent = (tr.pair || 'ASSET') + ' • ' + (tr.direction || 'TRADE') + ' [' + (tr.timeframe || activeTimeframeMins + 'M') + ']';
+        var sb = document.createElement('span'); sb.className = 'font-body text-[11px] text-lux-muted'; sb.textContent = (tr.note || 'Server') + ' • ' + (tr.time || new Date().toLocaleTimeString('en-GB'));
+        l.appendChild(tt); l.appendChild(sb);
+        var r = document.createElement('span');
+        if (tr.status === 'PENDING') { r.className = 'font-mono text-[11px] font-bold text-gold-bright'; r.textContent = 'SENT TO SERVER'; }
+        else { var w = tr.status === 'WIN'; r.className = 'font-mono text-xs font-bold ' + (w ? 'text-profit-green' : 'text-loss-red'); r.textContent = (w ? '+$' : '-$') + Math.abs(Number(tr.profit || 0)).toFixed(2); }
+        row.appendChild(l); row.appendChild(r); list.prepend(row);
+      }
+      function handleRealTradeOutcome(status, delta, newBalance) {
+        if (!accountSynced) return;
+        var d = Number.isFinite(delta) ? Math.abs(delta) : 0, inc = false;
+        if (newBalance !== undefined && Number.isFinite(Number(newBalance))) {
+          var nb = Number(newBalance); if (lastVerifiedBalance !== null && nb > lastVerifiedBalance) inc = true;
+          lastVerifiedBalance = nb; setText('capitalStat', '$' + nb.toFixed(2));
+        } else if (status === 'WIN' && d > 0) {
+          inc = true; if (lastVerifiedBalance !== null) { lastVerifiedBalance = Number((lastVerifiedBalance + d).toFixed(2)); setText('capitalStat', '$' + lastVerifiedBalance.toFixed(2)); }
+        } else if (status === 'LOSS' && lastVerifiedBalance !== null) {
+          lastVerifiedBalance = Math.max(0, Number((lastVerifiedBalance - d).toFixed(2))); setText('capitalStat', '$' + lastVerifiedBalance.toFixed(2));
+        }
+        if (status === 'WIN') {
+          winCount += 1; winAmount = Number((winAmount + d).toFixed(2)); sessionProfit = Number((sessionProfit + d).toFixed(2));
+          if (inc) { getAudioCtx(); triggerRealLionVictory(false); notify('صفقة رابحة وزاد رصيد الحساب! الأسد يزأر'); }
+        } else {
+          lossCount += 1; lossAmount = Number((lossAmount + d).toFixed(2)); sessionProfit = Number((sessionProfit - d).toFixed(2));
+        }
+        setText('profitStat', (sessionProfit >= 0 ? '$' : '-$') + Math.abs(sessionProfit).toFixed(2));
+        updateSilverStrips(); checkFixedAutoStops();
+      }
+
+      window.unlockOwnerVault = function () {
+        var pinIn = byId('ownerPinInput'); if (!pinIn || pinIn.value.trim() !== ownerPin) { notify('رمز الخصوصية غير صحيح'); return; }
+        if (byId('ownerLockView')) byId('ownerLockView').classList.add('hidden');
+        var uv = byId('ownerUnlockedView'); if (uv) { uv.classList.remove('hidden'); uv.classList.add('flex'); }
+        var ob = byId('ownerStateBadge'); if (ob) { ob.textContent = 'UNLOCKED'; ob.className = 'px-2.5 py-0.5 rounded-full bg-profit-green/15 border border-profit-green/50 font-mono text-[10px] text-profit-green'; }
+        pinIn.value = '';
+        if (byId('editStratName') && byId('mainStratName')) byId('editStratName').value = byId('mainStratName').textContent;
+        if (byId('editStratDesc') && byId('mainStratDesc')) byId('editStratDesc').value = byId('mainStratDesc').textContent;
+        notify('تم فتح إعدادات الخصوصية');
+      };
+      window.lockOwnerVault = function (silent) { var uv = byId('ownerUnlockedView'), lv = byId('ownerLockView'), ob = byId('ownerStateBadge'), p = byId('ownerPinInput'); if (uv) { uv.classList.add('hidden'); uv.classList.remove('flex'); } if (lv) lv.classList.remove('hidden'); if (ob) { ob.textContent = 'LOCKED'; ob.className = 'px-2.5 py-0.5 rounded-full bg-obsidian-void border border-obsidian-border font-mono text-[10px] text-lux-muted'; } if (p) p.value = ''; if (!silent) notify('تم قفل الخصوصية'); };
+      window.saveNewOwnerPin = function () { var npEl = byId('newOwnerPinInput'), np = npEl ? npEl.value.trim() : ''; if (np.length < 4) { notify('أدخل رمزاً لا يقل عن 4 خانات'); return; } ownerPin = np; try { localStorage.setItem('shiblTradingPin', ownerPin); } catch (e) {} if (npEl) npEl.value = ''; notify('تم تحديث رمز الخصوصية'); };
+      window.applyCustomStrategy = function () { var nm = (byId('editStratName') ? byId('editStratName').value.trim() : '') || 'استراتيجية شبل التداول', ds = (byId('editStratDesc') ? byId('editStratDesc').value.trim() : '') || 'استراتيجية التداول الرئيسية للبوت'; setText('mainStratName', nm); setText('mainStratDesc', ds); try { localStorage.setItem('shiblMainStrategy', JSON.stringify({ name: nm, desc: ds })); } catch (e) {} notify('تم حفظ الاستراتيجية'); };
+      window.toggleStrategy = function (btn) { if (!btn) return; var a = btn.getAttribute('aria-checked') !== 'true'; btn.setAttribute('aria-checked', a ? 'true' : 'false'); btn.classList.toggle('on', a); btn.classList.toggle('justify-end', a); btn.classList.toggle('justify-start', !a); var k = btn.querySelector('span'); if (k) { k.classList.toggle('bg-profit-green', a); k.classList.toggle('bg-lux-muted', !a); } };
+
+      window.saveSettings = async function () {
+        var fsEl = byId('fixedStake'), mtEl = byId('maxTrades'), spEl = byId('stopProfit'), slEl = byId('stopLoss');
+        var fixedStake = Math.max(0, Number(fsEl ? fsEl.value : 0) || 0), maxTrades = Math.max(0, Math.floor(Number(mtEl ? mtEl.value : 0) || 0)), stopProfit = Math.max(0, Number(spEl ? spEl.value : 0) || 0), stopLoss = Math.max(0, Number(slEl ? slEl.value : 0) || 0);
+        if (fsEl) fsEl.value = fixedStake; if (mtEl) mtEl.value = maxTrades; if (spEl) spEl.value = stopProfit; if (slEl) slEl.value = stopLoss;
+        setText('stakeStat', '$' + fixedStake.toFixed(2));
+        var riskObj = { fixedStake: fixedStake, maxTrades: maxTrades, stopProfit: stopProfit, stopLoss: stopLoss };
+        try { localStorage.setItem('shiblFixedRisk', JSON.stringify(riskObj)); } catch (e) {}
+        if (serverConnected && serverApiBase) { try { var key = byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : ''; await fetch(serverApiBase + '/api/risk', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, key ? { 'x-admin-key': key } : {}), body: JSON.stringify(riskObj) }); } catch (e) {} }
+        notify('تم حفظ الإعدادات الثابتة');
+      };
+
+      window.setAccountMode = function (mode) {
+        accountMode = normalizeMode(mode);
+        if (byId('btnDemoAccount')) { byId('btnDemoAccount').classList.toggle('glass-btn-active', accountMode === 'DEMO'); byId('btnDemoAccount').classList.toggle('text-lux-muted', accountMode !== 'DEMO'); }
+        if (byId('btnLiveAccount')) { byId('btnLiveAccount').classList.toggle('glass-btn-active', accountMode === 'LIVE'); byId('btnLiveAccount').classList.toggle('text-lux-muted', accountMode !== 'LIVE'); }
+        lastVerifiedBalance = null; updateCapitalLabelMode(); syncAllStatusViews();
+        if (serverConnected) window.connectServer(true);
+      };
+      window.goTo = function (sectionId, btn) { document.querySelectorAll('#mainNavDock button').forEach(function (b) { b.classList.remove('glass-btn-active'); b.classList.add('text-lux-muted'); }); if (btn) { btn.classList.add('glass-btn-active'); btn.classList.remove('text-lux-muted'); } var t = byId(sectionId); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
+      function renderOwnerAccounts(accounts) {
+        var wrap = byId('ownerAccountsList'); if (!wrap) return; wrap.innerHTML = '';
+        if (!Array.isArray(accounts) || !accounts.length) { setText('ownerAccountsCount', '0'); var e = document.createElement('div'); e.className = 'p-3 rounded-lg bg-obsidian-card border border-obsidian-border text-center'; e.textContent = 'لا توجد حسابات مسجلة حتى يتصل السيرفر'; wrap.appendChild(e); return; }
+        setText('ownerAccountsCount', accounts.length);
+        accounts.forEach(function (acc) {
+          var row = document.createElement('div'); row.className = 'p-2.5 rounded-lg bg-obsidian-card border border-obsidian-border flex items-center justify-between gap-2';
+          var left = document.createElement('span'); left.className = 'font-mono text-silver-bright'; left.textContent = (acc.id || acc.email || 'Account') + ' • ' + normalizeMode(acc.mode || accountMode);
+          var right = document.createElement('span'); right.className = 'font-mono font-bold text-profit-green'; right.textContent = '$' + Number(acc.balance || 0).toFixed(2);
+          row.appendChild(left); row.appendChild(right); wrap.appendChild(row);
+        });
+      }
+
+      function applyServerSignal(sig) {
+        if (!sig || !sig.pair || !accountSynced) return;
+        plannedPair = String(sig.pair); plannedDirection = String(sig.direction || sig.action || 'CALL').toUpperCase();
+        var idx = getCurrentPairsList().indexOf(plannedPair); if (idx !== -1) activeTradeNodeIdx = Math.abs((idx * 3 + plannedPair.length) % globeNodes.length);
+        moveLionAcrossGlobe(activeTradeNodeIdx);
+        var tb = byId('tradeNodeBadge'); if (tb) { tb.textContent = plannedPair + ' • ' + plannedDirection; tb.classList.remove('hidden'); }
+        setText('activePairLabel', plannedPair + ' • ' + activeTimeframeMins + 'M'); setText('botOpportunityScore', plannedPair + ' (' + plannedDirection + ')'); setText('scannerAnnouncement', 'إشارة سيرفر حقيقية: ' + plannedPair + ' • ' + plannedDirection);
+        renderPairChips();
+      }
+
+      function applyAccountPayload(data) {
+        if (!data || typeof data !== 'object' || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); return; }
+        serverConnected = true; reconnectAttempts = 0;
+        if (data.mode) { accountMode = normalizeMode(data.mode); if (byId('btnDemoAccount')) byId('btnDemoAccount').classList.toggle('glass-btn-active', accountMode === 'DEMO'); if (byId('btnLiveAccount')) byId('btnLiveAccount').classList.toggle('glass-btn-active', accountMode === 'LIVE'); updateCapitalLabelMode(); }
+        if (data.wsUrl && typeof data.wsUrl === 'string' && !serverSocket) { serverWsUrl = data.wsUrl; connectWebSocket(serverWsUrl); }
+        if (data.platformUrl && typeof data.platformUrl === 'string') serverPlatformUrl = data.platformUrl;
+        if (data.risk && typeof data.risk === 'object') {
+          if (data.risk.fixedStake !== undefined && byId('fixedStake')) { byId('fixedStake').value = data.risk.fixedStake; setText('stakeStat', '$' + Number(data.risk.fixedStake || 0).toFixed(2)); }
+          if (data.risk.maxTrades !== undefined && byId('maxTrades')) byId('maxTrades').value = data.risk.maxTrades;
+          if (data.risk.stopProfit !== undefined && byId('stopProfit')) byId('stopProfit').value = data.risk.stopProfit;
+          if (data.risk.stopLoss !== undefined && byId('stopLoss')) byId('stopLoss').value = data.risk.stopLoss;
+        }
+        var bal = accountMode === 'LIVE' ? (data.liveBalance !== undefined ? data.liveBalance : data.balance) : (data.demoBalance !== undefined ? data.demoBalance : data.balance);
+        if (data.synced === true && bal !== undefined && bal !== null && Number.isFinite(Number(bal))) {
+          var nb = Number(bal); if (lastVerifiedBalance !== null && nb > lastVerifiedBalance) { getAudioCtx(); triggerRealLionVictory(false); }
+          lastVerifiedBalance = nb; accountSynced = true; setText('capitalStat', '$' + nb.toFixed(2));
+        } else accountSynced = false;
+        if (data.profit !== undefined && data.profit !== null && Number.isFinite(Number(data.profit))) { sessionProfit = Number(data.profit); setText('profitStat', (sessionProfit >= 0 ? '$' : '-$') + Math.abs(sessionProfit).toFixed(2)); updateSilverStrips(); }
+        if (Array.isArray(data.accounts)) renderOwnerAccounts(data.accounts);
+        if (data.signal) applyServerSignal(data.signal);
+        var ab = byId('accountBadgeType'), sb = byId('accountSyncBadge'), pl = byId('lionPoseLabel'), st = byId('status'), spb = byId('scannerPhaseBadge'), sa = byId('scannerAnnouncement');
+        if (accountSynced) {
+          if (ab) { ab.textContent = 'الحساب مربوط (' + accountMode + ')'; ab.className = 'font-body text-xs text-profit-green font-semibold'; }
+          if (sb) { sb.textContent = 'تم جلب البيانات (' + accountMode + ')'; sb.className = 'font-mono text-[10px] text-profit-green'; }
+          if (pl) pl.textContent = 'الحساب مسجل — الأسد يراقب الشبكة';
+          if (st && !running) { st.textContent = 'الحساب جاهز (' + accountMode + ') — اضغط تشغيل لبدء المراقبة'; st.className = 'font-body text-sm text-profit-green'; }
+          if (spb && !running) { spb.textContent = 'جاهز للإشارات'; spb.className = 'px-2.5 py-0.5 rounded-full bg-profit-green/15 border border-profit-green/40 font-label text-[11px] text-profit-green'; }
+          if (sa && !plannedPair) sa.textContent = 'تم الاتصال الفعلي بالسيرفر الموحد وجلب بيانات الحساب';
+        }
+        syncAllStatusViews(); renderPairChips();
+      }
+
+      function scheduleAutoReconnect() { if (manualDisconnect) return; var a = byId('autoConnectSaved'); if (!a || !a.checked || !serverApiBase) return; clearTimeout(reconnectTimer); var delay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts)); reconnectAttempts += 1; reconnectTimer = setTimeout(function () { window.connectServer(true); }, delay); }
+      function connectWebSocket(wsUrlRaw) {
+        if (serverSocket) { try { serverSocket.close(); } catch (e) {} serverSocket = null; }
+        var wu = parseValidUrl(wsUrlRaw, ['ws:', 'wss:']); if (!wu) return;
+        try {
+          var key = byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : '';
+          serverSocket = new WebSocket(key ? (wu.href + (wu.href.indexOf('?') === -1 ? '?' : '&') + 'key=' + encodeURIComponent(key)) : wu.href);
+          serverSocket.onopen = function () { try { serverSocket.send(JSON.stringify({ type: 'auth', mode: accountMode, adminKey: key })); } catch (e) {} };
+          serverSocket.onmessage = function (ev) { try { var m = JSON.parse(ev.data); if (m.type === 'account') applyAccountPayload(m); if (m.type === 'signal' && m.pair && m.direction) applyServerSignal(m); if (m.type === 'trade_result' && (m.status === 'WIN' || m.status === 'LOSS') && accountSynced) { appendTradeRow(m); handleRealTradeOutcome(m.status, Number(m.profit || 0), m.balance); } } catch (e) {} };
+          serverSocket.onclose = function () { serverSocket = null; if (serverConnected) { serverConnected = false; accountSynced = false; syncAllStatusViews(); scheduleAutoReconnect(); } };
+        } catch (e) { scheduleAutoReconnect(); }
+      }
+
+      window.connectServer = async function (silent) {
+        manualDisconnect = false; window.persistOwnerLinks();
+        var apiRaw = byId('serverApiUrl') ? byId('serverApiUrl').value.trim() : '', key = byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : '', apiUrl = parseValidUrl(apiRaw, ['https:', 'http:']);
+        if (!apiUrl) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('أدخل رابط السيرفر الأساسي الصحيح أولاً'); return; }
+        serverApiBase = apiUrl.origin + apiUrl.pathname.replace(/\/$/, '');
+        try {
+          var headers = { 'Accept': 'application/json' }; if (key) headers['x-admin-key'] = key;
+          var res = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'include' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          var data = await res.json();
+          if (!data || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('السيرفر متاح لكن الاتصال بالمنصة غير مؤكد بعد'); return; }
+          applyAccountPayload(data); if (!silent) notify('تم التحقق والاتصال الفعلي بالسيرفر الموحد');
+        } catch (err) { serverConnected = false; accountSynced = false; syncAllStatusViews(); scheduleAutoReconnect(); if (!silent) notify('تعذر تأكيد الاتصال بالسيرفر حالياً — جارٍ المحاولة تلقائياً'); }
+      };
+
+      window.disconnectServer = function () {
+        manualDisconnect = true; clearTimeout(reconnectTimer); if (running) window.startSystem();
+        if (serverSocket) { try { serverSocket.close(); } catch (e) {} serverSocket = null; }
+        serverConnected = false; accountSynced = false; serverPlatformUrl = ''; serverWsUrl = ''; lastVerifiedBalance = null; plannedPair = ''; plannedDirection = ''; activeTradeNodeIdx = -1;
+        setText('capitalStat', '$0.00'); setText('accountBadgeType', I18N[currentLang].awaitingServer); setText('accountSyncBadge', 'لم يتم جلب البيانات');
+        setText('scannerPhaseBadge', I18N[currentLang].stopped); setText('scannerAnnouncement', I18N[currentLang].scannerIdleMsg);
+        var st = byId('status'); if (st) { st.textContent = I18N[currentLang].botIdleStatus; st.className = 'font-body text-sm text-loss-red'; }
+        setText('lionPoseLabel', I18N[currentLang].lionReady); setText('engineCycleLabel', I18N[currentLang].engineReady);
+        renderOwnerAccounts([]); syncAllStatusViews(); renderPairChips(); notify('تم قطع الاتصال بالسيرفر');
+      };
+
+      window.adminRestartBot = function () { if (serverApiBase && serverConnected) { var k = byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : ''; fetch(serverApiBase + '/api/admin/restart', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, k ? { 'x-admin-key': k } : {}) }).catch(function () {}); } if (running) { window.startSystem(); setTimeout(function () { window.startSystem(); }, 250); } };
+      window.adminShutdownBot = function () { if (serverApiBase && serverConnected) { var k = byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : ''; fetch(serverApiBase + '/api/admin/shutdown', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, k ? { 'x-admin-key': k } : {}) }).catch(function () {}); } window.disconnectServer(); };
+
+      function updateCandleScannerClock() {
+        var cd = byId('candleCountdown'), pb = byId('candleProgressBar'); if (!cd || !pb) return;
+        if (!running) { cd.textContent = '00:00'; pb.style.width = '0%'; return; }
+        var tot = activeTimeframeMins * 60, el = Math.floor(Date.now() / 1000) % tot, rem = tot - el;
+        cd.textContent = String(Math.floor(rem / 60)).padStart(2, '0') + ':' + String(rem % 60).padStart(2, '0');
+        pb.style.width = Math.min(100, Math.max(0, (el / tot) * 100)).toFixed(1) + '%';
+      }
+
+      window.startSystem = function () {
+        var pBtn = byId('power'), sl = byId('wolfScanLine'), st = byId('status'), spb = byId('scannerPhaseBadge'), sa = byId('scannerAnnouncement');
+        if (running) {
+          running = false; clearInterval(engineTimer); engineTimer = null; clearInterval(lionMoveTimer); lionMoveTimer = null; disableScreenAndAudioKeepAlive();
+          if (pBtn) pBtn.classList.remove('bot-running-ring'); setText('powerText', I18N[currentLang].powerStart); if (sl) sl.classList.add('hidden');
+          if (st) { st.textContent = accountSynced ? 'متوقف — جاهز للتشغيل' : I18N[currentLang].botIdleStatus; st.className = 'font-body text-sm ' + (accountSynced ? 'text-gold-bright' : 'text-loss-red'); }
+          if (spb) spb.textContent = accountSynced ? 'متوقف' : I18N[currentLang].stopped; if (sa) sa.textContent = accountSynced ? 'تم إيقاف المراقبة مؤقتاً' : I18N[currentLang].scannerIdleMsg;
+          updateCandleScannerClock(); renderPairChips(); return;
+        }
+        if (!serverConnected || !accountSynced) { notify('مقفول: يجب التأكد من الاتصال الحقيقي بالسيرفر الأساسي ومزامنة الحساب أولاً'); return; }
+        running = true; getAudioCtx(); enableScreenAndAudioKeepAlive();
+        if (pBtn) pBtn.classList.add('bot-running-ring'); setText('powerText', I18N[currentLang].powerRunning); if (sl) sl.classList.remove('hidden');
+        if (st) { st.textContent = 'يعمل الآن (' + accountMode + ') — مراقبة وتنفيذ عبر السيرفر الموحد'; st.className = 'font-body text-sm text-profit-green'; }
+        if (spb) spb.textContent = 'نشط 24/7'; if (sa && !plannedPair) sa.textContent = 'متصل بالسيرفر الموحد — بانتظار إشارات التداول الحقيقية...';
+        updateCandleScannerClock(); moveLionAcrossGlobe();
+        engineTimer = setInterval(updateCandleScannerClock, 1000);
+        lionMoveTimer = setInterval(function () { moveLionAcrossGlobe(); }, 2200);
+        renderPairChips();
+      };
+
+      window.triggerExecuteOrderButton = async function () {
+        if (!serverConnected || !accountSynced || !serverApiBase) { notify('مقفول: يتطلب اتصالاً حقيقياً مؤكداً بالسيرفر الأساسي'); return; }
+        var stake = Number(byId('fixedStake') ? byId('fixedStake').value : 0) || 0;
+        if (stake <= 0) { notify('حدد مبلغ الصفقة الثابت ($) أكبر من 0'); return; }
+        var pair = plannedPair || getCurrentPairsList()[0], direction = plannedDirection || 'CALL', payload = { pair: pair, direction: direction, timeframe: activeTimeframeMins, stake: stake, accountMode: accountMode, marketFile: activeMarketFile };
+        var tk = pair + '_' + direction + '_' + Math.floor(Date.now() / 1000); if (tk === lastTriggerKey) return; lastTriggerKey = tk;
+        getAudioCtx(); window.playEntryTone();
+        try {
+          var key = byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : '';
+          var res = await fetch(serverApiBase + '/api/trade', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, key ? { 'x-admin-key': key } : {}), credentials: 'include', body: JSON.stringify(payload) });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          var out = await res.json();
+          if (out.status === 'WIN' || out.status === 'LOSS') { appendTradeRow({ pair: pair, direction: direction, timeframe: activeTimeframeMins + 'M', status: out.status, profit: out.profit, note: accountMode }); handleRealTradeOutcome(out.status, Number(out.profit || 0), out.balance); }
+          else { appendTradeRow({ pair: pair, direction: direction, timeframe: activeTimeframeMins + 'M', status: 'PENDING', note: accountMode + ' • $' + stake.toFixed(2) }); notify('تم إرسال الصفقة للسيرفر الأساسي'); }
+        } catch (err) { notify('لم يتم تأكيد تنفيذ الصفقة من السيرفر'); }
+      };
+
+      loadSavedOwnerConfig();
+      updateClock();
+      setInterval(updateClock, 1000);
+      updateCapitalLabelMode();
+      updateSilverStrips();
+      syncAllStatusViews();
+      renderPairChips();
+    })();
+  </script>
+</body>
+</html>
