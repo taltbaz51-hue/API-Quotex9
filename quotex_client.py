@@ -65,7 +65,7 @@ async def connect_account(account_type="PRACTICE"):
                 else AccountType.REAL
             )
 
-            await _client.change_account(selected)
+            await _client.change_account(mode)
 
             balance = await _client.get_balance()
 
