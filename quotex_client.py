@@ -60,17 +60,27 @@ async def connect_account(account_type="PRACTICE"):
                     _message = str(reason)
                     return False, _message
 
-            selected = (
-                AccountType.DEMO if mode == "PRACTICE"
-                else AccountType.REAL
-            )
+            expected_type = (
+    AccountType.DEMO if mode == "PRACTICE"
+    else AccountType.REAL
+)
 
-            await _client.change_account(mode)
+# اطلب تبديل الحساب وانتظر وصول بيانات الرصيد الجديدة
+_client.api.account_balance = None
+await _client.change_account(mode)
 
-            balance = await _client.get_balance()
+balance = await _client.get_balance(timeout=15)
 
-            if balance is None:
-                raise RuntimeError("Account balance could not be verified.")
+if _client.api.account_type != expected_type:
+    raise RuntimeError("Selected account type does not match.")
+
+if _client.api.account_balance is None:
+    raise RuntimeError("Fresh account balance was not received.")
+
+balance_key = "demoBalance" if mode == "PRACTICE" else "liveBalance"
+
+if balance_key not in _client.api.account_balance:
+    raise RuntimeError("Selected account balance is not available.")
 
             _connected = True
             _account_mode = mode
