@@ -1,28 +1,37 @@
 
-"""SHIBL Quotex adapter — DEMO and REAL account connection."""
+"""SHIBL Quotex adapter — PRACTICE and REAL account connection.
+
+Uses the unofficial PyQuotex library.
+Connection and market-data adapter only; no order execution.
+"""
+
 import os
 import asyncio
+from typing import Any
 
 _client = None
 _connected = False
 _account_mode = None
 _message = "Not connected"
+
 _lock = asyncio.Lock()
 
 
-def normalize_mode(mode):
-    mode = str(mode).strip().upper()
+def normalize_mode(mode: str) -> str:
+    """Normalize the requested account mode."""
+    value = str(mode).strip().upper()
 
-    if mode in ("DEMO", "PRACTICE"):
+    if value in ("DEMO", "PRACTICE"):
         return "PRACTICE"
 
-    if mode in ("REAL", "LIVE"):
+    if value in ("REAL", "LIVE"):
         return "REAL"
 
     raise ValueError("Account type must be PRACTICE or REAL")
 
 
-async def connect_account(account_type="PRACTICE"):
+async def connect_account(account_type: str = "PRACTICE"):
+    """Connect to Quotex and require a fresh balance payload."""
     global _client, _connected, _account_mode, _message
 
     mode = normalize_mode(account_type)
@@ -31,7 +40,8 @@ async def connect_account(account_type="PRACTICE"):
     password = os.getenv("QUOTEX_PASSWORD", "")
 
     if not email or not password:
-        _message = "Missing Quotex credentials."
+        _connected = False
+        _message = "Missing QUOTEX_EMAIL or QUOTEX_PASSWORD."
         return False, _message
 
     try:
@@ -47,12 +57,16 @@ async def connect_account(account_type="PRACTICE"):
                     host="quotex.com",
                 )
 
-            if not await _client.check_connect():
-                _client.account_is_demo = (
-                    AccountType.DEMO if mode == "PRACTICE"
-                    else AccountType.REAL
-                )
+            expected_type = (
+                AccountType.DEMO
+                if mode == "PRACTICE"
+                else AccountType.REAL
+            )
 
+            # Select the requested account before connecting.
+            _client.account_is_demo = expected_type
+
+            if not await _client.check_connect():
                 ok, reason = await _client.connect()
 
                 if not ok:
@@ -60,31 +74,45 @@ async def connect_account(account_type="PRACTICE"):
                     _message = str(reason)
                     return False, _message
 
-            expected_type = (
-    AccountType.DEMO if mode == "PRACTICE"
-    else AccountType.REAL
-)
+            # Clear the old balance so stale data cannot pass validation.
+            _client.api.account_balance = None
 
-# اطلب تبديل الحساب وانتظر وصول بيانات الرصيد الجديدة
-_client.api.account_balance = None
-await _client.change_account(mode)
+            # PyQuotex expects the string PRACTICE or REAL here.
+            await _client.change_account(mode)
 
-balance = await _client.get_balance(timeout=15)
+            # Wait for a fresh balance payload from the connection.
+            await _client.get_balance(timeout=15)
 
-if _client.api.account_type != expected_type:
-    raise RuntimeError("Selected account type does not match.")
+            balance_data = _client.api.account_balance
 
-if _client.api.account_balance is None:
-    raise RuntimeError("Fresh account balance was not received.")
+            if balance_data is None:
+                raise RuntimeError(
+                    "Fresh account balance was not received."
+                )
 
-balance_key = "demoBalance" if mode == "PRACTICE" else "liveBalance"
+            # This checks the library's selected mode, not an
+            # independent broker-side confirmation.
+            if _client.api.account_type != expected_type:
+                raise RuntimeError(
+                    "Selected account type does not match."
+                )
 
-if balance_key not in _client.api.account_balance:
-    raise RuntimeError("Selected account balance is not available.")
+            balance_key = (
+                "demoBalance"
+                if mode == "PRACTICE"
+                else "liveBalance"
+            )
+
+            if balance_key not in balance_data:
+                raise RuntimeError(
+                    f"{mode} account balance is not available."
+                )
 
             _connected = True
             _account_mode = mode
-            _message = "Connected. Account balance retrieved."
+            _message = (
+                f"Connected to {mode}. Fresh balance received."
+            )
 
             return True, _message
 
@@ -95,26 +123,50 @@ if balance_key not in _client.api.account_balance:
 
 
 async def get_account():
+    """Return the selected account mode and current balance."""
     if not _connected or _client is None:
         raise RuntimeError("Quotex is not connected.")
 
-    balance = await _client.get_balance()
+    balance_data = _client.api.account_balance
+
+    if not isinstance(balance_data, dict):
+        raise RuntimeError("Account balance data is unavailable.")
+
+    balance_key = (
+        "demoBalance"
+        if _account_mode == "PRACTICE"
+        else "liveBalance"
+    )
+
+    if balance_key not in balance_data:
+        raise RuntimeError("Selected account balance is unavailable.")
 
     return {
         "account_mode": _account_mode,
-        "balance": balance,
+        "balance": balance_data[balance_key],
         "connected": True,
+        "account_verified": False,
     }
 
 
-async def get_candles(symbol: str, period: int = 60):
+async def get_candles(
+    symbol: str,
+    period: int = 60,
+):
+    """Fetch recent market candles."""
     if not _connected or _client is None:
         raise RuntimeError("Quotex is not connected.")
 
-    symbol = symbol.strip().upper()
+    symbol = str(symbol).strip().upper()
 
     if not symbol:
         raise ValueError("Missing symbol.")
+
+    if period not in (
+        5, 10, 15, 30, 60, 120, 300, 600,
+        900, 1800, 3600,
+    ):
+        raise ValueError("Invalid candle period.")
 
     async with _lock:
         await _client.start_candles_stream(symbol, period)
@@ -134,7 +186,14 @@ async def get_candles(symbol: str, period: int = 60):
 
         item = {
             key: candle[key]
-            for key in ("time", "open", "high", "low", "close", "volume")
+            for key in (
+                "time",
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume",
+            )
             if candle.get(key) is not None
         }
 
@@ -145,16 +204,19 @@ async def get_candles(symbol: str, period: int = 60):
 
 
 def connection_status():
+    """Return current adapter connection status."""
     return {
         "connected": _connected,
         "source": "PyQuotex",
         "account_mode": _account_mode,
         "read_only": True,
+        "account_verified": False,
         "message": _message,
     }
 
 
 async def close_client():
+    """Close the Quotex connection and reset adapter state."""
     global _client, _connected, _account_mode, _message
 
     async with _lock:
