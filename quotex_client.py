@@ -1,19 +1,21 @@
-"""SHIBL Quotex adapter — PRACTICE and REAL."""
+
+"""SHIBL Quotex adapter — PRACTICE and REAL accounts."""
 
 import os
 import asyncio
 import math
+import inspect
 
 _client = None
 _connected = False
 _account_mode = None
+_account_verified = False
 _message = "Not connected"
 
 _lock = asyncio.Lock()
 
 
 def normalize_mode(mode: str) -> str:
-    """Normalize the requested account mode."""
     value = str(mode).strip().upper()
 
     if value in ("DEMO", "PRACTICE"):
@@ -25,14 +27,37 @@ def normalize_mode(mode: str) -> str:
     raise ValueError("Account type must be PRACTICE or REAL")
 
 
+def _expected_account_type(mode):
+    from pyquotex.utils.account_type import AccountType
+
+    return (
+        AccountType.DEMO
+        if mode == "PRACTICE"
+        else AccountType.REAL
+    )
+
+
+async def _call(method, *args, **kwargs):
+    result = method(*args, **kwargs)
+
+    if inspect.isawaitable(result):
+        return await result
+
+    return result
+
+
 async def _discard_client():
-    """Close and reset the current client."""
-    global _client, _connected, _account_mode
+    global _client
+    global _connected
+    global _account_mode
+    global _account_verified
 
     old = _client
+
     _client = None
     _connected = False
     _account_mode = None
+    _account_verified = False
 
     if old is not None:
         try:
@@ -42,8 +67,11 @@ async def _discard_client():
 
 
 async def connect_account(account_type="PRACTICE"):
-    """Connect and require a fresh balance for the selected account."""
-    global _client, _connected, _account_mode, _message
+    global _client
+    global _connected
+    global _account_mode
+    global _account_verified
+    global _message
 
     mode = normalize_mode(account_type)
 
@@ -51,7 +79,9 @@ async def connect_account(account_type="PRACTICE"):
     password = os.getenv("QUOTEX_PASSWORD", "")
 
     async with _lock:
+
         _connected = False
+        _account_verified = False
         _account_mode = None
 
         if not email or not password:
@@ -60,15 +90,11 @@ async def connect_account(account_type="PRACTICE"):
 
         try:
             from pyquotex.stable_api import Quotex
-            from pyquotex.utils.account_type import AccountType
 
-            expected = (
-                AccountType.DEMO
-                if mode == "PRACTICE"
-                else AccountType.REAL
-            )
+            expected = _expected_account_type(mode)
 
             if _client is not None:
+
                 try:
                     alive = await _client.check_connect()
                 except Exception:
@@ -88,6 +114,7 @@ async def connect_account(account_type="PRACTICE"):
             _client.account_is_demo = expected
 
             if not await _client.check_connect():
+
                 ok, reason = await _client.connect()
 
                 if not ok:
@@ -101,7 +128,6 @@ async def connect_account(account_type="PRACTICE"):
             if _client.api.account_type != expected:
                 raise RuntimeError("Account mode mismatch.")
 
-            # Clear stale balance before requesting a fresh one.
             _client.api.account_balance = None
 
             await _client.get_balance(timeout=20)
@@ -132,40 +158,37 @@ async def connect_account(account_type="PRACTICE"):
 
             _connected = True
             _account_mode = mode
+            _account_verified = True
+
             _message = (
-                f"Connected to {mode}. Fresh balance received."
+                f"Connected to {mode}. "
+                "Account mode and fresh balance verified."
             )
 
             return True, _message
 
         except Exception as exc:
+
             error = f"{type(exc).__name__}: {exc}"
 
             await _discard_client()
 
             _message = error
+
             return False, error
 
 
 async def get_account():
-    """Return selected account mode and current balance."""
+
     if not _connected or _client is None:
         raise RuntimeError("Quotex is not connected.")
 
     if not _client.api:
         raise RuntimeError("Quotex API is unavailable.")
 
-    if _client.api.account_type != (
-        __import__(
-            "pyquotex.utils.account_type",
-            fromlist=["AccountType"],
-        ).AccountType.DEMO
-        if _account_mode == "PRACTICE"
-        else __import__(
-            "pyquotex.utils.account_type",
-            fromlist=["AccountType"],
-        ).AccountType.REAL
-    ):
+    expected = _expected_account_type(_account_mode)
+
+    if _client.api.account_type != expected:
         raise RuntimeError("Account mode mismatch.")
 
     balance_data = _client.api.account_balance
@@ -182,20 +205,73 @@ async def get_account():
     if balance_key not in balance_data:
         raise RuntimeError("Selected account balance is unavailable.")
 
+    balance = float(balance_data[balance_key])
+
+    if not math.isfinite(balance):
+        raise RuntimeError("Invalid account balance.")
+
     return {
         "account_mode": _account_mode,
-        "balance": float(balance_data[balance_key]),
+        "balance": balance,
         "connected": True,
-        "account_verified": False,
+        "account_verified": _account_verified,
     }
 
 
-async def get_candles(symbol, period=60):
-    """Fetch recent market candles."""
+async def get_assets():
+
     if not _connected or _client is None:
         raise RuntimeError("Quotex is not connected.")
 
-    symbol = str(symbol).strip().upper()
+    methods = (
+        "get_all_asset_name",
+        "get_all_assets",
+        "get_all_asset",
+    )
+
+    for method_name in methods:
+
+        method = getattr(_client, method_name, None)
+
+        if not callable(method):
+            continue
+
+        result = await _call(method)
+
+        if isinstance(result, dict):
+            assets = list(result.keys())
+
+        elif isinstance(result, (list, tuple, set)):
+            assets = list(result)
+
+        else:
+            continue
+
+        cleaned = []
+
+        for asset in assets:
+            if isinstance(asset, str) and asset.strip():
+                cleaned.append(asset.strip())
+
+            elif isinstance(asset, (list, tuple)) and asset:
+                if isinstance(asset[0], str):
+                    cleaned.append(asset[0].strip())
+
+        if cleaned:
+            return sorted(set(cleaned))
+
+    raise RuntimeError(
+        "This installed PyQuotex version does not expose "
+        "a supported asset-list method."
+    )
+
+
+async def get_candles(symbol, period=60):
+
+    if not _connected or _client is None:
+        raise RuntimeError("Quotex is not connected.")
+
+    symbol = str(symbol).strip()
 
     if not symbol:
         raise ValueError("Missing symbol.")
@@ -207,11 +283,15 @@ async def get_candles(symbol, period=60):
         raise ValueError("Invalid candle period.")
 
     async with _lock:
-        await _client.start_candles_stream(symbol, period)
+
+        await _client.start_candles_stream(
+            symbol,
+            period
+        )
 
         data = await _client.get_realtime_candles(
             symbol,
-            period,
+            period
         )
 
     if not data:
@@ -223,6 +303,7 @@ async def get_candles(symbol, period=60):
     result = []
 
     for candle in data:
+
         if not isinstance(candle, dict):
             continue
 
@@ -242,23 +323,26 @@ async def get_candles(symbol, period=60):
         if item:
             result.append(item)
 
+    result.sort(
+        key=lambda item: item.get("time", 0)
+    )
+
     return result[-500:]
 
 
 def connection_status():
-    """Return current adapter connection status."""
+
     return {
         "connected": _connected,
         "source": "PyQuotex",
         "account_mode": _account_mode,
         "read_only": True,
-        "account_verified": False,
+        "account_verified": _account_verified,
         "message": _message,
     }
 
 
 async def close_client():
-    """Close the Quotex connection and reset adapter state."""
     global _message
 
     async with _lock:
