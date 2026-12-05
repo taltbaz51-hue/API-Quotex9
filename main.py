@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import WebSocket, WebSocketDisconnect, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from quotex_client import (
     connect_account,
