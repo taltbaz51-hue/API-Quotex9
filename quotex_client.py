@@ -290,8 +290,7 @@ async def get_candles(symbol, period=60):
         )
 
         data = await _client.get_realtime_candles(
-            symbol,
-            period
+            symbol
         )
 
     if not data:

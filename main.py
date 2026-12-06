@@ -15,6 +15,7 @@ from quotex_client import (
     connect_account,
     connection_status,
     get_account,
+    get_assets,
     get_candles,
     normalize_mode,
 )
@@ -299,10 +300,22 @@ async def api_assets():
             detail="Quotex is not connected."
         )
 
-    raise HTTPException(
-        status_code=501,
-        detail="Asset loading is not implemented in the current adapter."
-    )
+    try:
+        assets = await get_assets()
+
+        return {
+            "success": True,
+            "source": "Quotex",
+            "count": len(assets),
+            "assets": assets,
+        }
+
+    except Exception as exc:
+        log.exception("Could not load Quotex assets")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not load assets: {exc}"
+        )
 
 
 # ==================================================
