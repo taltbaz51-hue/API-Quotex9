@@ -1,4 +1,3 @@
-
 """SHIBL Quotex adapter — PRACTICE and REAL accounts."""
 
 import os
@@ -11,6 +10,7 @@ _connected = False
 _account_mode = None
 _account_verified = False
 _message = "Not connected"
+_verified_balance = None
 
 _lock = asyncio.Lock()
 
@@ -51,6 +51,7 @@ async def _discard_client():
     global _connected
     global _account_mode
     global _account_verified
+    global _verified_balance
 
     old = _client
 
@@ -58,12 +59,55 @@ async def _discard_client():
     _connected = False
     _account_mode = None
     _account_verified = False
+    _verified_balance = None
 
     if old is not None:
         try:
-            await old.close()
+            await _call(old.close)
         except Exception:
             pass
+
+
+def _extract_balance(data, mode):
+    if not isinstance(data, dict):
+        raise RuntimeError("Fresh account balance unavailable.")
+
+    key = (
+        "demoBalance"
+        if mode == "PRACTICE"
+        else "liveBalance"
+    )
+
+    if key not in data:
+        raise RuntimeError(
+            f"{mode} account balance unavailable."
+        )
+
+    try:
+        balance = float(data[key])
+    except (TypeError, ValueError):
+        raise RuntimeError("Invalid account balance.")
+
+    if not math.isfinite(balance):
+        raise RuntimeError("Invalid account balance.")
+
+    return balance
+
+
+def _verify_api_mode(client, mode):
+    expected = _expected_account_type(mode)
+
+    actual = getattr(client.api, "account_type", None)
+
+    if actual is None:
+        raise RuntimeError(
+            "Cannot verify active Quotex account type."
+        )
+
+    if actual != expected:
+        raise RuntimeError(
+            "Selected account type does not match."
+        )
 
 
 async def connect_account(account_type="PRACTICE"):
@@ -72,6 +116,7 @@ async def connect_account(account_type="PRACTICE"):
     global _account_mode
     global _account_verified
     global _message
+    global _verified_balance
 
     mode = normalize_mode(account_type)
 
@@ -83,9 +128,12 @@ async def connect_account(account_type="PRACTICE"):
         _connected = False
         _account_verified = False
         _account_mode = None
+        _verified_balance = None
 
         if not email or not password:
-            _message = "Missing QUOTEX_EMAIL or QUOTEX_PASSWORD."
+            _message = (
+                "Missing QUOTEX_EMAIL or QUOTEX_PASSWORD."
+            )
             return False, _message
 
         try:
@@ -93,16 +141,17 @@ async def connect_account(account_type="PRACTICE"):
 
             expected = _expected_account_type(mode)
 
+            # Reuse a live connection when possible.
             if _client is not None:
-
                 try:
-                    alive = await _client.check_connect()
+                    alive = await _call(_client.check_connect)
                 except Exception:
                     alive = False
 
                 if not alive:
                     await _discard_client()
 
+            # Create a new client if necessary.
             if _client is None:
                 _client = Quotex(
                     email=email,
@@ -111,51 +160,66 @@ async def connect_account(account_type="PRACTICE"):
                     host="quotex.com",
                 )
 
+            # Set the intended account type.
             _client.account_is_demo = expected
 
-            if not await _client.check_connect():
-
-                ok, reason = await _client.connect()
+            # Connect to Quotex.
+            if not await _call(_client.check_connect):
+                ok, reason = await _call(_client.connect)
 
                 if not ok:
                     raise RuntimeError(str(reason))
 
             if not _client.api:
-                raise RuntimeError("Quotex API was not initialized.")
+                raise RuntimeError(
+                    "Quotex API was not initialized."
+                )
 
-            await _client.change_account(mode)
-
-            if _client.api.account_type != expected:
-                raise RuntimeError("Account mode mismatch.")
+            # Clear the previous balance event.
+            await _client.api.event_registry.clear_event(
+                "balance_ready"
+            )
 
             _client.api.account_balance = None
 
-            await _client.get_balance(timeout=20)
+            # Request account switching.
+            # Account mode is selected before connect(); do not send an unverified switch.
 
-            balance_data = _client.api.account_balance
-
-            if not isinstance(balance_data, dict):
-                raise RuntimeError("Fresh account balance unavailable.")
-
-            balance_key = (
-                "demoBalance"
-                if mode == "PRACTICE"
-                else "liveBalance"
-            )
-
-            if balance_key not in balance_data:
+            if not await _call(_client.check_connect):
                 raise RuntimeError(
-                    f"{mode} account balance unavailable."
+                    "Connection lost during account change."
                 )
 
-            balance = float(balance_data[balance_key])
+            # Verify the selected account.
+            _verify_api_mode(_client, mode)
 
-            if not math.isfinite(balance):
-                raise RuntimeError("Invalid account balance.")
+            # Wait for a fresh balance event.
+            try:
+                balance_data = (
+                    await _client.api.event_registry.wait_event(
+                        "balance_ready",
+                        timeout=25
+                    )
+                )
+            except asyncio.TimeoutError:
+                raise RuntimeError(
+                    "Timed out waiting for fresh account balance."
+                )
 
-            if _client.api.account_type != expected:
-                raise RuntimeError("Selected account type does not match.")
+            balance = _extract_balance(
+                balance_data,
+                mode
+            )
 
+            # Verify again after receiving the balance.
+            _verify_api_mode(_client, mode)
+
+            if not await _call(_client.check_connect):
+                raise RuntimeError(
+                    "Connection lost during account verification."
+                )
+
+            _verified_balance = balance
             _connected = True
             _account_mode = mode
             _account_verified = True
@@ -168,7 +232,6 @@ async def connect_account(account_type="PRACTICE"):
             return True, _message
 
         except Exception as exc:
-
             error = f"{type(exc).__name__}: {exc}"
 
             await _discard_client()
@@ -183,38 +246,29 @@ async def get_account():
     if not _connected or _client is None:
         raise RuntimeError("Quotex is not connected.")
 
+    if not _account_verified:
+        raise RuntimeError("Account is not verified.")
+
     if not _client.api:
         raise RuntimeError("Quotex API is unavailable.")
 
-    expected = _expected_account_type(_account_mode)
-
-    if _client.api.account_type != expected:
-        raise RuntimeError("Account mode mismatch.")
+    _verify_api_mode(_client, _account_mode)
 
     balance_data = _client.api.account_balance
 
-    if not isinstance(balance_data, dict):
-        raise RuntimeError("Account balance data is unavailable.")
-
-    balance_key = (
-        "demoBalance"
-        if _account_mode == "PRACTICE"
-        else "liveBalance"
+    balance = _extract_balance(
+        balance_data,
+        _account_mode
     )
 
-    if balance_key not in balance_data:
-        raise RuntimeError("Selected account balance is unavailable.")
-
-    balance = float(balance_data[balance_key])
-
-    if not math.isfinite(balance):
-        raise RuntimeError("Invalid account balance.")
+    if _verified_balance is None:
+        raise RuntimeError("Verified balance is unavailable.")
 
     return {
         "account_mode": _account_mode,
         "balance": balance,
         "connected": True,
-        "account_verified": _account_verified,
+        "account_verified": True,
     }
 
 
@@ -222,6 +276,9 @@ async def get_assets():
 
     if not _connected or _client is None:
         raise RuntimeError("Quotex is not connected.")
+
+    if not _account_verified:
+        raise RuntimeError("Account is not verified.")
 
     methods = (
         "get_all_asset_name",
@@ -231,7 +288,11 @@ async def get_assets():
 
     for method_name in methods:
 
-        method = getattr(_client, method_name, None)
+        method = getattr(
+            _client,
+            method_name,
+            None
+        )
 
         if not callable(method):
             continue
@@ -250,6 +311,7 @@ async def get_assets():
         cleaned = []
 
         for asset in assets:
+
             if isinstance(asset, str) and asset.strip():
                 cleaned.append(asset.strip())
 
@@ -271,25 +333,37 @@ async def get_candles(symbol, period=60):
     if not _connected or _client is None:
         raise RuntimeError("Quotex is not connected.")
 
+    if not _account_verified:
+        raise RuntimeError("Account is not verified.")
+
     symbol = str(symbol).strip()
 
     if not symbol:
         raise ValueError("Missing symbol.")
 
-    if period not in (
+    period = int(period)
+
+    allowed_periods = (
         5, 10, 15, 30, 60, 120,
         300, 600, 900, 1800, 3600,
-    ):
+    )
+
+    if period not in allowed_periods:
         raise ValueError("Invalid candle period.")
 
     async with _lock:
 
-        await _client.start_candles_stream(
+        if not _connected or _client is None:
+            raise RuntimeError("Quotex is not connected.")
+
+        await _call(
+            _client.start_candles_stream,
             symbol,
             period
         )
 
-        data = await _client.get_realtime_candles(
+        data = await _call(
+            _client.get_realtime_candles,
             symbol
         )
 
@@ -337,6 +411,7 @@ def connection_status():
         "account_mode": _account_mode,
         "read_only": True,
         "account_verified": _account_verified,
+        "balance": _verified_balance,
         "message": _message,
     }
 
