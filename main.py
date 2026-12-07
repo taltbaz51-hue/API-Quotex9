@@ -1,82 +1,31 @@
-
 import asyncio
 import logging
 import os
-import time
-from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from quotex_client import (
-    close_client,
-    connect_account,
-    connection_status,
-    get_account,
-    get_assets,
-    get_candles,
-    normalize_mode,
-)
-
 APP_NAME = "SHIBL API"
-VERSION = "2.3.0"
+VERSION = "2.4.0"
 
-DEFAULT_ASSET = "EURUSD_otc"
-DEFAULT_PERIOD = 60
-
-ALLOWED_PERIODS = [
-    5, 10, 15, 30, 60, 120,
-    300, 600, 900, 1800, 3600
-]
-
-logging.basicConfig(
-    level=os.getenv("LOG_LEVEL", "INFO")
-)
-
+logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("shibl")
 
-connection_lock = asyncio.Lock()
-
-connection_state = {
-    "connected": False,
-    "account_type": None,
-    "account_ready": False,
-    "account_verified": False,
-    "message": "Not connected",
-    "last_check": None,
-}
-
-
-def sync_connection_state():
-    state = connection_status()
-
-    connection_state.update({
-        "connected": bool(state.get("connected")),
-        "account_type": state.get("account_mode"),
-        "account_ready": bool(state.get("connected")),
-        "account_verified": bool(state.get("account_verified")),
-        "message": state.get("message", "Unknown"),
-    })
-
-    return state
-
+browser_open = False
+browser_last_event = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
 
-    try:
-        await close_client()
-    except Exception:
-        log.exception("Error closing Quotex client")
-
-
 app = FastAPI(
     title=APP_NAME,
     version=VERSION,
-    lifespan=lifespan,
+    lifespan=lifespan
 )
 
 app.add_middleware(
@@ -87,36 +36,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-class ConnectRequest(BaseModel):
-    account_type: str = "PRACTICE"
-    confirm_real: bool = False
-
+class BrowserRequest(BaseModel):
+    event: str = Field(pattern="^(opened|closed)$")
 
 class OrderRequest(BaseModel):
-    asset: str = Field(min_length=1, max_length=50)
-
+    asset: str
     direction: str
-
-    amount: float = Field(
-        gt=0,
-        le=10000
-    )
-
-    duration: int = Field(
-        default=60,
-        ge=5,
-        le=3600
-    )
-
+    amount: float = Field(gt=0, le=10000)
+    duration: int = 60
     account_type: str = "PRACTICE"
-
     confirm_real: bool = False
-
-
-# ==================================================
-# ROOT
-# ==================================================
 
 @app.get("/")
 async def root():
@@ -124,349 +53,157 @@ async def root():
         "name": APP_NAME,
         "version": VERSION,
         "status": "running",
-        "time": datetime.now(timezone.utc).isoformat(),
+        "architecture": "browser-only"
     }
-
 
 @app.get("/health")
 async def health():
     return {
         "ok": True,
         "server": APP_NAME,
-        "version": VERSION,
+        "version": VERSION
     }
 
-
 @app.get("/api/info")
-async def api_info():
+async def info():
     return {
         "name": APP_NAME,
         "version": VERSION,
-        "supported_account_types": [
-            "PRACTICE",
-            "REAL"
-        ],
-        "market_data": "Quotex candles when connected",
-        "order_execution": "Not enabled yet",
+        "architecture": "browser-only",
+        "quotex_login": "disabled_on_server",
+        "login_location": "SHIBL browser window",
+        "order_execution": "disabled"
     }
-
-
-# ==================================================
-# STATUS
-# ==================================================
 
 @app.get("/api/status")
-async def api_status():
-    state = sync_connection_state()
-
+async def status():
     return {
-        **connection_state,
-        "connected": bool(state.get("connected")),
-        "account_type": state.get("account_mode"),
-        "message": state.get("message"),
-        "source": state.get("source", "PyQuotex"),
+        "connected": False,
+        "account_type": None,
+        "account_ready": False,
+        "account_verified": False,
+        "browser_window_open": browser_open,
+        "last_check": browser_last_event,
+        "source": "SHIBL browser",
+        "message": (
+            "Quotex browser window opened; "
+            "account login is not verified by server."
+            if browser_open else
+            "Waiting for Quotex browser window."
+        )
     }
 
-
-# ==================================================
-# CONNECT ACCOUNT
-# ==================================================
-
 @app.post("/api/connect")
-async def api_connect(data: ConnectRequest):
+async def connect_disabled():
+    raise HTTPException(
+        status_code=410,
+        detail="Server login disabled. Sign in through the SHIBL browser window."
+    )
 
-    try:
-        mode = normalize_mode(data.account_type)
+@app.post("/api/browser/session")
+async def browser_session(data: BrowserRequest):
+    global browser_open, browser_last_event
 
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc)
-        )
+    browser_open = data.event == "opened"
+    browser_last_event = datetime.now(
+        timezone.utc
+    ).isoformat()
 
-    if mode == "REAL" and not data.confirm_real:
-        raise HTTPException(
-            status_code=400,
-            detail="Explicit confirmation is required before connecting to a REAL account."
-        )
+    return {
+        "success": True,
+        "browser_window_open": browser_open,
+        "connected": False,
+        "account_ready": False,
+        "account_verified": False
+    }
 
-    async with connection_lock:
-
-        connection_state.update({
-            "connected": False,
-            "account_type": mode,
-            "account_ready": False,
-            "account_verified": False,
-            "message": "Connecting to Quotex...",
-            "last_check": datetime.now(timezone.utc).isoformat(),
-        })
-
-        ok, message = await connect_account(mode)
-
-        if not ok:
-
-            sync_connection_state()
-
-            connection_state.update({
-                "connected": False,
-                "account_ready": False,
-                "account_verified": False,
-                "message": message,
-                "last_check": datetime.now(timezone.utc).isoformat(),
-            })
-
-            raise HTTPException(
-                status_code=503,
-                detail=message
-            )
-
-        try:
-            account_data = await get_account()
-
-        except Exception as exc:
-
-            await close_client()
-
-            sync_connection_state()
-
-            raise HTTPException(
-                status_code=503,
-                detail=f"Account verification failed: {exc}"
-            )
-
-        connection_state.update({
-            "connected": True,
-            "account_type": mode,
-            "account_ready": True,
-            "account_verified": True,
-            "message": message,
-            "last_check": datetime.now(timezone.utc).isoformat(),
-        })
-
-        return {
-            "success": True,
-            "connected": True,
-            "account_ready": True,
-            "account_verified": True,
-            "account_type": mode,
-            "balance": account_data["balance"],
-            "message": message,
+@app.get("/platform", response_class=HTMLResponse)
+async def platform():
+    return """
+    <!doctype html>
+    <html lang="ar" dir="rtl">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport"
+            content="width=device-width,initial-scale=1">
+      <title>SHIBL - Quotex</title>
+      <style>
+        body {
+          margin:0;
+          background:#090909;
+          color:#e7c76a;
+          font-family:Arial;
+          min-height:100vh;
+          display:grid;
+          place-items:center;
         }
-
-
-# ==================================================
-# ACCOUNT
-# ==================================================
+        main {
+          text-align:center;
+          padding:25px;
+        }
+        a {
+          display:inline-block;
+          padding:15px 25px;
+          background:#d6b45e;
+          color:#111;
+          border-radius:12px;
+          text-decoration:none;
+          font-weight:bold;
+        }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h2>SHIBL — منصة Quotex</h2>
+        <p>سجّل الدخول يدوياً من منصة Quotex.</p>
+        <a href="https://quotex.com/"
+           target="_blank"
+           rel="noopener noreferrer">
+          فتح منصة Quotex
+        </a>
+        <p>تسجيل الدخول لا يتم من سيرفر SHIBL.</p>
+      </main>
+    </body>
+    </html>
+    """
 
 @app.get("/api/account")
-async def api_account():
-
-    state = sync_connection_state()
-
-    if not state.get("connected"):
-        raise HTTPException(
-            status_code=503,
-            detail="Quotex is not connected."
-        )
-
-    try:
-        account_data = await get_account()
-
-        return {
-            "success": True,
-            **account_data
-        }
-
-    except Exception as exc:
-
-        raise HTTPException(
-            status_code=503,
-            detail=str(exc)
-        )
-
-
-# ==================================================
-# ASSETS
-# ==================================================
+async def account():
+    raise HTTPException(
+        status_code=503,
+        detail="No server-side Quotex session."
+    )
 
 @app.get("/api/assets")
-async def api_assets():
-
-    state = sync_connection_state()
-
-    if not state.get("connected"):
-        raise HTTPException(
-            status_code=503,
-            detail="Quotex is not connected."
-        )
-
-    try:
-        assets = await get_assets()
-
-        return {
-            "success": True,
-            "source": "Quotex",
-            "count": len(assets),
-            "assets": assets,
-        }
-
-    except Exception as exc:
-        log.exception("Could not load Quotex assets")
-        raise HTTPException(
-            status_code=502,
-            detail=f"Could not load assets: {exc}"
-        )
-
-
-# ==================================================
-# CANDLES
-# ==================================================
+async def assets():
+    raise HTTPException(
+        status_code=503,
+        detail="Market data bridge is not configured."
+    )
 
 @app.get("/api/candles")
-async def api_candles(
-    asset: str = DEFAULT_ASSET,
-    period: int = DEFAULT_PERIOD,
-    count: int = 100,
-):
-
-    if period not in ALLOWED_PERIODS:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid candle period."
-        )
-
-    if count < 1 or count > 500:
-        raise HTTPException(
-            status_code=400,
-            detail="Count must be between 1 and 500."
-        )
-
-    state = sync_connection_state()
-
-    if not state.get("connected"):
-        raise HTTPException(
-            status_code=503,
-            detail="Quotex is not connected."
-        )
-
-    try:
-
-        candles = await get_candles(
-            asset,
-            period
-        )
-
-        selected = candles[-count:]
-
-        return {
-            "success": True,
-            "source": "Quotex",
-            "asset": asset,
-            "period": period,
-            "count": len(selected),
-            "timestamp": time.time(),
-            "candles": selected,
-        }
-
-    except Exception as exc:
-
-        raise HTTPException(
-            status_code=502,
-            detail=f"Could not load candles: {exc}"
-        )
-
-
-# ==================================================
-# MARKET WEBSOCKET
-# ==================================================
+async def candles():
+    raise HTTPException(
+        status_code=503,
+        detail="Market data bridge is not configured."
+    )
 
 @app.websocket("/ws/market")
-async def websocket_market(
-    websocket: WebSocket,
-    asset: str = DEFAULT_ASSET,
-    period: int = DEFAULT_PERIOD,
-):
-
+async def market(websocket: WebSocket):
     await websocket.accept()
-
-    if period not in ALLOWED_PERIODS:
-
-        await websocket.send_json({
-            "type": "error",
-            "message": "Invalid candle period."
-        })
-
-        await websocket.close(code=1008)
-        return
-
     try:
-
         while True:
-
-            state = sync_connection_state()
-
-            if not state.get("connected"):
-
-                await websocket.send_json({
-                    "type": "connection",
-                    "connected": False,
-                    "message": state.get(
-                        "message",
-                        "Quotex disconnected"
-                    ),
-                })
-
-                await asyncio.sleep(3)
-                continue
-
-            try:
-
-                candles = await get_candles(
-                    asset,
-                    period
-                )
-
-                await websocket.send_json({
-                    "type": "candles",
-                    "connected": True,
-                    "source": "Quotex",
-                    "account_type": state.get("account_mode"),
-                    "asset": asset,
-                    "period": period,
-                    "timestamp": time.time(),
-                    "candles": candles,
-                })
-
-            except Exception as exc:
-
-                await websocket.send_json({
-                    "type": "error",
-                    "message": str(exc)
-                })
-
-            await asyncio.sleep(2)
-
+            await websocket.send_json({
+                "type": "connection",
+                "connected": False,
+                "message": "Waiting for supported market data bridge."
+            })
+            await asyncio.sleep(3)
     except WebSocketDisconnect:
-
-        log.info("Market WebSocket disconnected")
-
-    except Exception:
-
-        log.exception("Market WebSocket failed")
-
-        try:
-            await websocket.close(code=1011)
-        except Exception:
-            pass
-
-
-# ==================================================
-# TRADE RESULTS
-# ==================================================
+        pass
 
 @app.get("/api/trade-results")
-async def api_trade_results():
-
+async def trade_results():
     return {
         "success": True,
         "total": 0,
@@ -476,137 +213,35 @@ async def api_trade_results():
         "losses": 0,
         "win_rate": 0,
         "total_profit": 0,
-        "trades": [],
+        "trades": []
     }
 
-
-# ==================================================
-# ORDER
-# ==================================================
-
 @app.post("/api/demo/order")
-async def api_order(order: OrderRequest):
-
-    try:
-        requested_mode = normalize_mode(
-            order.account_type
-        )
-
-    except ValueError as exc:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc)
-        )
-
-    direction = order.direction.strip().upper()
-
-    if direction not in ("CALL", "PUT"):
-
-        raise HTTPException(
-            status_code=400,
-            detail="Direction must be CALL or PUT."
-        )
-
-    if requested_mode == "REAL" and not order.confirm_real:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Explicit confirmation is required for a REAL order."
-        )
-
-    state = sync_connection_state()
-
-    if (
-        not state.get("connected")
-        or state.get("account_mode") != requested_mode
-    ):
-
-        raise HTTPException(
-            status_code=409,
-            detail="Connected account does not match the requested account type."
-        )
-
-    # Fail-safe:
-    # The current adapter does not yet implement a verified order method.
-    # No order is sent to Quotex.
-
+async def order(data: OrderRequest):
     raise HTTPException(
         status_code=501,
-        detail="Order execution is not implemented in this build. No order was sent to Quotex."
+        detail="Order execution disabled. No order was sent."
     )
 
-
-# ==================================================
-# DISCONNECT
-# ==================================================
-
 @app.post("/api/disconnect")
-async def api_disconnect():
+async def disconnect():
+    global browser_open, browser_last_event
 
-    async with connection_lock:
-
-        await close_client()
-
-        connection_state.update({
-            "connected": False,
-            "account_type": None,
-            "account_ready": False,
-            "account_verified": False,
-            "message": "Disconnected",
-            "last_check": datetime.now(timezone.utc).isoformat(),
-        })
+    browser_open = False
+    browser_last_event = datetime.now(
+        timezone.utc
+    ).isoformat()
 
     return {
         "success": True,
-        "message": "Disconnected"
+        "connected": False,
+        "message": "Browser indicator cleared."
     }
 
-
-# ==================================================
-# START SERVER
-# ==================================================
-
 if __name__ == "__main__":
-
     import uvicorn
-
     uvicorn.run(
         app,
         host="0.0.0.0",
-        port=int(os.getenv("PORT", "8000")),
+        port=int(os.getenv("PORT", "8000"))
     )
-
-
-# ==================================================
-# QUOTEX PLATFORM DISPLAY TEST
-# ==================================================
-from fastapi.responses import HTMLResponse
-
-@app.get("/platform", response_class=HTMLResponse)
-async def platform_view():
-    return HTMLResponse("""
-    <!doctype html>
-    <html lang="ar">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport"
-            content="width=device-width,initial-scale=1">
-      <title>SHIBL - Quotex</title>
-      <style>
-        html,body { margin:0; width:100%; height:100%;
-          background:#000; color:#e7c76a; font-family:Arial; }
-        iframe { width:100%; height:100%; border:0; }
-        #msg { padding:12px; text-align:center; }
-      </style>
-    </head>
-    <body>
-      <div id="msg">جاري اختبار عرض منصة Quotex...</div>
-      <iframe src="https://quotex.com/"
-        title="Quotex platform"
-        allow="fullscreen; clipboard-read; clipboard-write">
-      </iframe>
-    </body>
-    </html>
-    """)
-
