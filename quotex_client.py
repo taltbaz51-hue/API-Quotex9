@@ -137,6 +137,9 @@ async def connect_account(account_type="PRACTICE"):
             return False, _message
 
         try:
+            from curl_cffi.requests import Response
+            if not hasattr(Response, "reason_phrase"):
+                Response.reason_phrase = property(lambda self: self.reason)
             from pyquotex.stable_api import Quotex
 
             expected = _expected_account_type(mode)
