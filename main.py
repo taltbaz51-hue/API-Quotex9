@@ -576,3 +576,37 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=int(os.getenv("PORT", "8000")),
     )
+
+
+# ==================================================
+# QUOTEX PLATFORM DISPLAY TEST
+# ==================================================
+from fastapi.responses import HTMLResponse
+
+@app.get("/platform", response_class=HTMLResponse)
+async def platform_view():
+    return HTMLResponse("""
+    <!doctype html>
+    <html lang="ar">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport"
+            content="width=device-width,initial-scale=1">
+      <title>SHIBL - Quotex</title>
+      <style>
+        html,body { margin:0; width:100%; height:100%;
+          background:#000; color:#e7c76a; font-family:Arial; }
+        iframe { width:100%; height:100%; border:0; }
+        #msg { padding:12px; text-align:center; }
+      </style>
+    </head>
+    <body>
+      <div id="msg">جاري اختبار عرض منصة Quotex...</div>
+      <iframe src="https://quotex.com/"
+        title="Quotex platform"
+        allow="fullscreen; clipboard-read; clipboard-write">
+      </iframe>
+    </body>
+    </html>
+    """)
+
