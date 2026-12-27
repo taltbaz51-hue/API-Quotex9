@@ -74,7 +74,8 @@ public class MainActivity extends Activity {
     /** Silver line that sweeps across the candles once the user is on the trading page. */
     private void placeCandleLine() {
         if (candleLine == null) return;
-        boolean show = quotexFull && onTradePage && quotexView.getWidth() > 0;
+        boolean show = onTradePage && quotexView.getWidth() > 0
+                && (quotexFull || quotexPanel.getVisibility() == View.VISIBLE);
         if (!show) {
             candleLine.setVisibility(View.GONE);
             if (candleAnim != null) { candleAnim.cancel(); candleAnim = null; }
@@ -439,9 +440,8 @@ public class MainActivity extends Activity {
 
     private void closeFull() {
         quotexFull = false;
-        quotexWanted = false;
+        quotexWanted = onTradePage; // after login keep the live chart in the SHIBL box
         quotexPanel.setPadding(0, 0, 0, 0);
-        placeCandleLine();
         FrameLayout.LayoutParams view = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
         view.setMargins(0, 0, 0, 0);
         quotexView.setLayoutParams(view);
@@ -451,6 +451,7 @@ public class MainActivity extends Activity {
         platformFrame.setVisibility(View.GONE);
         if (scanAnim != null) scanAnim.cancel();
         quotexPanel.setVisibility(View.INVISIBLE); // the page places it back in its box
+        placeCandleLine();
         CookieManager.getInstance().flush();
     }
 
@@ -585,10 +586,10 @@ public class MainActivity extends Activity {
         platformFrame.setVisibility(View.GONE);
 
         quotexPanel.setPadding(0, 0, 0, 0);
-        candleLine.setVisibility(View.GONE);
         quotexPanel.setLayoutParams(lp);
         quotexPanel.bringToFront();
         quotexPanel.setVisibility(View.VISIBLE);
+        quotexPanel.post(this::placeCandleLine);
     }
 
     @Override

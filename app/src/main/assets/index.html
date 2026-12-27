@@ -2323,5 +2323,20 @@ setInterval(function(){
   h.status('الصفقات '+(t('topTradesCount')||'0')+' • رابح '+(t('topWinsText')||'0')+' • خاسر '+(t('topLossesText')||'0')+'\n'+'الصافي '+(t('topNetPrice')||'$0.00')+(pair?' • '+pair:''));
 },1000);
 </script>
+<style id="shibl-no-sync">
+#shiblQxLocalSync,#accountSyncBadge{display:none!important}
+div:has(>#srvSyncPill){display:none!important}
+div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
+</style>
+<script id="shibl-live-box">
+/* No server bridge: show the real platform (candles and pairs) inside the chart box. */
+setInterval(function(){
+  var h=window.ShiblHost,b=document.getElementById('inBotPlatformBox'); if(!h||!h.place||!b)return;
+  var hd=document.querySelector('header'),top=Math.max(0,hd?hd.getBoundingClientRect().bottom:0);
+  var r=b.getBoundingClientRect(),g=document.getElementById('ownerEntryGate');
+  var ok=!window.__serverBridge&&(!g||g.classList.contains('hidden'))&&r.width>0&&r.top>=top-2&&r.bottom<=window.innerHeight-70;
+  h.place(r.left,r.top,r.width,r.height,ok);
+},400);
+</script>
 </body>
 </html>
