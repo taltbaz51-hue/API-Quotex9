@@ -374,19 +374,7 @@ public class MainActivity extends Activity {
     }
 
     /** Hides the window without destroying it, so the Quotex login is not lost. */
-    private void hideQuotex() {    /** Reports only trusted Quotex page state; never exposes native methods to third-party JavaScript. */
-    private void publishQuotexPageState(String url) {
-        if (shiblView == null || url == null) return;
-        Uri uri = Uri.parse(url);
-        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
-        boolean trusted = host.equals("quotex.com") || host.endsWith(".quotex.com") ||
-                          host.equals("qxbroker.com") || host.endsWith(".qxbroker.com");
-        if (!trusted) return;
-        String js = "if(window.onShiblQuotexPageState){window.onShiblQuotexPageState(" + org.json.JSONObject.quote(host) + ");}";
-        shiblView.post(() -> shiblView.evaluateJavascript(js, null));
-    }
-
-
+    private void hideQuotex() {
         if (quotexFull) {
             closeFull();
             return;
@@ -396,6 +384,18 @@ public class MainActivity extends Activity {
             quotexPanel.setVisibility(View.INVISIBLE);
             CookieManager.getInstance().flush();
         }
+    }
+
+    /** Reports only trusted Quotex page state; never exposes native methods to third-party JavaScript. */
+    private void publishQuotexPageState(String url) {
+        if (shiblView == null || url == null) return;
+        Uri uri = Uri.parse(url);
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+        boolean trusted = host.equals("quotex.com") || host.endsWith(".quotex.com") ||
+                          host.equals("qxbroker.com") || host.endsWith(".qxbroker.com");
+        if (!trusted) return;
+        String js = "if(window.onShiblQuotexPageState){window.onShiblQuotexPageState(" + org.json.JSONObject.quote(host) + ");}";
+        shiblView.post(() -> shiblView.evaluateJavascript(js, null));
     }
 
     /** Places the native Quotex WebView over the visible SHIBL platform area. */
