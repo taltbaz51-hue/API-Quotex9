@@ -87,9 +87,8 @@ _lock = asyncio.Lock()
 CLOCK_SKEW = 2  # seconds SHIBL's clock is moved ahead, as tuned by the owner
 
 def bridge_enabled() -> bool:
-    # Disable separate server-side Quotex credentials; the Android app reads
-    # only visible page information locally inside the user's own WebView.
-    return False
+    # Opt-in only: the unofficial PyQuotex bridge runs when the owner sets this.
+    return os.getenv("SHIBL_QUOTEX_MODE", "").strip().lower() == "pyquotex"
 
 def real_allowed() -> bool:
     return os.getenv("SHIBL_ALLOW_REAL", "").strip().lower() == "true"
