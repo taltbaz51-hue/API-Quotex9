@@ -1288,10 +1288,10 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
             if (parsed) { serverApiBase = parsed.origin + parsed.pathname.replace(/\/$/, ''); return serverApiBase; }
           }
         } catch (e) {}
-        if (window.location.protocol !== 'file:') return window.location.origin;
+        if (window.location.protocol !== 'file:' && window.location.hostname !== 'appassets.androidplatform.net') return window.location.origin;
         // Android package is served from file://; use the public SHIBL Render API by default.
         // This is a public endpoint URL, not a secret or credential.
-        return 'https://shibl-trading.onrender.com';
+        return 'https://api-quotex9-8.onrender.com';
       }
       async function subscriberApi(path, options) {
         var token = currentUserToken;
