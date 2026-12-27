@@ -6,14 +6,51 @@ import time
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from typing import Optional, Literal
+import secrets
+
+from dotenv import load_dotenv
 
 from fastapi import (
     FastAPI, HTTPException, WebSocket,
-    WebSocketDisconnect, Query
+    WebSocketDisconnect, Query, Request, Depends
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, ConfigDict
+
+import quotex_client as qx
+
+load_dotenv()
+
+API_KEY = os.getenv("SHIBL_API_KEY", "")
+CORS_ORIGINS = [
+    o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
+]
+MIN_STAKE = float(os.getenv("MIN_STAKE", "1"))
+MAX_STAKE = float(os.getenv("MAX_STAKE", "5"))
+
+
+def is_allowed(client, key):
+    """With SHIBL_API_KEY set: require it. Without: this device only."""
+    if API_KEY:
+        return secrets.compare_digest(key.encode(), API_KEY.encode())
+    return client is not None and client.host in ("127.0.0.1", "::1")
+
+
+def require_access(request: Request):
+    header = request.headers.get("authorization", "")
+    if not is_allowed(request.client, header.removeprefix("Bearer ")):
+        raise HTTPException(status_code=401, detail={"error": "UNAUTHORIZED"})
+
+
+PROTECTED = [Depends(require_access)]
+
+
+def fail(code, error, message, **extra):
+    raise HTTPException(
+        status_code=code,
+        detail={"success": False, "error": error, "message": message, **extra},
+    )
 
 # ==========================================
 # SHIBL API - VERSION 2.5.0
@@ -55,6 +92,7 @@ def browser_is_open():
 async def lifespan(app: FastAPI):
     log.info("SHIBL API v%s starting", VERSION)
     yield
+    await qx.close_client()
     log.info("SHIBL API shutting down")
 
 
@@ -67,7 +105,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -109,7 +148,7 @@ async def root():
         "name": APP_NAME,
         "version": VERSION,
         "status": "running",
-        "architecture": "browser-only",
+        "architecture": "pyquotex",
         "api": "/docs",
         "health": "/health"
     }
@@ -132,13 +171,13 @@ async def info():
     return {
         "name": APP_NAME,
         "version": VERSION,
-        "architecture": "browser-only",
+        "architecture": "pyquotex",
         "supported_accounts": ["PRACTICE", "REAL"],
-        "login_location": "Quotex browser",
-        "server_login": False,
-        "account_verification": False,
-        "market_data": False,
-        "order_execution": False,
+        "login_location": "server environment",
+        "server_login": True,
+        "account_verification": True,
+        "market_data": True,
+        "order_execution": "PRACTICE_ONLY",
         "endpoints": {
             "status": "/api/status",
             "connect": "/api/connect",
@@ -157,26 +196,19 @@ async def info():
 
 @app.get("/api/status")
 async def status():
-    opened = browser_is_open()
+    state = qx.connection_status()
+    state.pop("balance", None)  # balance only via /api/account
 
     return {
+        **state,
         "success": True,
         "server_running": True,
-        "connected": False,
-        "account_ready": False,
-        "account_verified": False,
-        "account_type": None,
-        "browser_window_open": opened,
+        "account_ready": state["account_verified"],
+        "account_type": state["account_mode"],
+        "login_verified": state["account_verified"],
+        "market_data_ready": state["connected"],
+        "browser_window_open": browser_is_open(),
         "last_check": BROWSER_LAST_EVENT,
-        "source": "SHIBL browser",
-        "login_verified": False,
-        "market_data_ready": False,
-        "message": (
-            "Browser heartbeat received. "
-            "Quotex login is NOT verified."
-            if opened else
-            "Waiting for SHIBL browser heartbeat."
-        )
     }
 
 
@@ -184,29 +216,14 @@ async def status():
 # CONNECTION
 # ==========================================
 
-@app.post("/api/connect")
+@app.post("/api/connect", dependencies=PROTECTED)
 async def connect(data: ConnectRequest):
-    """
-    This server does not authenticate with Quotex.
-    Never report a successful account connection
-    without a verified session.
-    """
+    ok, message = await qx.connect_account(data.account_type)
 
-    raise HTTPException(
-        status_code=503,
-        detail={
-            "success": False,
-            "connected": False,
-            "account_verified": False,
-            "account_type": data.account_type,
-            "error": "QUOTEX_SESSION_NOT_CONFIGURED",
-            "message": (
-                "No verified Quotex session is configured. "
-                "Open Quotex through the SHIBL browser."
-            ),
-            "platform": "/platform"
-        }
-    )
+    if not ok:
+        fail(503, "QUOTEX_CONNECTION_FAILED", message, connected=False)
+
+    return {"success": True, **qx.connection_status()}
 
 
 # ==========================================
@@ -349,8 +366,10 @@ async function heartbeat() {
             throw new Error("Server error");
         }
 
-        statusElement.textContent =
-            "سيرفر SHIBL متصل - تسجيل Quotex غير متحقق";
+        const state = await (await fetch("/api/status")).json();
+        statusElement.textContent = state.account_verified
+            ? "شبل متصل بـ Quotex - " + state.account_type
+            : "سيرفر SHIBL يعمل - حساب Quotex غير متصل";
     } catch (error) {
         statusElement.textContent =
             "تعذر الاتصال بسيرفر SHIBL";
@@ -369,62 +388,44 @@ setInterval(heartbeat, 20000);
 # ACCOUNT
 # ==========================================
 
-@app.get("/api/account")
+@app.get("/api/account", dependencies=PROTECTED)
 async def account():
-    raise HTTPException(
-        status_code=503,
-        detail={
-            "success": False,
-            "connected": False,
-            "account_verified": False,
-            "error": "ACCOUNT_SESSION_UNAVAILABLE",
-            "message": (
-                "No verified Quotex account session. "
-                "Account balance cannot be retrieved."
-            )
-        }
-    )
+    try:
+        return {"success": True, **await qx.get_account()}
+    except Exception as exc:
+        fail(503, "ACCOUNT_UNAVAILABLE", str(exc) or type(exc).__name__)
 
 
 # ==========================================
 # MARKET ASSETS
 # ==========================================
 
-@app.get("/api/assets")
+@app.get("/api/assets", dependencies=PROTECTED)
 async def assets():
-    raise HTTPException(
-        status_code=503,
-        detail={
-            "success": False,
-            "error": "MARKET_DATA_UNAVAILABLE",
-            "message": "A supported market data provider is not configured.",
-            "assets": []
-        }
-    )
+    try:
+        return {"success": True, "assets": await qx.get_assets()}
+    except Exception as exc:
+        fail(503, "MARKET_DATA_UNAVAILABLE", str(exc) or type(exc).__name__)
 
 
 # ==========================================
 # CANDLES
 # ==========================================
 
-@app.get("/api/candles")
+@app.get("/api/candles", dependencies=PROTECTED)
 async def candles(
     asset: str = Query(min_length=2, max_length=50),
     period: int = Query(default=60, ge=1, le=86400),
-    limit: int = Query(default=100, ge=1, le=1000)
+    limit: int = Query(default=100, ge=1, le=500)
 ):
-    raise HTTPException(
-        status_code=503,
-        detail={
-            "success": False,
-            "error": "CANDLE_DATA_UNAVAILABLE",
-            "asset": asset,
-            "period": period,
-            "limit": limit,
-            "candles": [],
-            "message": "Market data provider is not configured."
-        }
-    )
+    try:
+        data = await qx.get_candles(asset, period, limit)
+    except ValueError as exc:
+        fail(400, "BAD_REQUEST", str(exc))
+    except Exception as exc:
+        fail(503, "CANDLE_DATA_UNAVAILABLE", str(exc) or type(exc).__name__)
+
+    return {"success": True, "asset": asset, "period": period, "candles": data}
 
 
 # ==========================================
@@ -433,17 +434,26 @@ async def candles(
 
 @app.websocket("/ws/market")
 async def market(websocket: WebSocket):
+    header = websocket.headers.get("authorization", "")
+    key = websocket.query_params.get("key") or header.removeprefix("Bearer ")
+
+    if not is_allowed(websocket.client, key):
+        await websocket.close(code=1008)
+        return
+
     await websocket.accept()
 
     try:
         while True:
+            state = qx.connection_status()
             await websocket.send_json({
                 "type": "connection",
                 "server": APP_NAME,
-                "connected": False,
-                "market_data_ready": False,
-                "account_verified": False,
-                "message": "Waiting for a supported market data provider.",
+                "connected": state["connected"],
+                "market_data_ready": state["connected"],
+                "account_verified": state["account_verified"],
+                "account_type": state["account_mode"],
+                "message": state["message"],
                 "timestamp": utc_now()
             })
 
@@ -480,47 +490,45 @@ async def trade_results():
 # ORDER EXECUTION
 # ==========================================
 
-@app.post("/api/demo/order")
+@app.post("/api/demo/order", dependencies=PROTECTED)
 async def order(data: OrderRequest):
 
-    if data.account_type == "REAL" and not data.confirm_real:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "success": False,
-                "error": "REAL_TRADE_CONFIRMATION_REQUIRED",
-                "message": "Explicit real-account confirmation is required."
-            }
-        )
+    if data.account_type != "PRACTICE":
+        fail(403, "REAL_ORDERS_DISABLED",
+             "Orders are PRACTICE only. No order was sent.", order_sent=False)
 
-    raise HTTPException(
-        status_code=503,
-        detail={
-            "success": False,
-            "order_sent": False,
-            "error": "ORDER_EXECUTION_UNAVAILABLE",
-            "asset": data.asset,
-            "direction": data.direction.upper(),
-            "account_type": data.account_type,
-            "message": (
-                "No verified Quotex trading session or "
-                "supported execution bridge is configured. "
-                "No order was sent."
-            )
-        }
-    )
+    if not MIN_STAKE <= data.amount <= MAX_STAKE:
+        fail(400, "INVALID_STAKE",
+             f"Amount must be {MIN_STAKE}-{MAX_STAKE}.", order_sent=False)
+
+    try:
+        ok, result = await qx.place_demo_order(
+            data.asset, data.direction.lower(), data.amount, data.duration
+        )
+    except asyncio.TimeoutError:
+        fail(504, "ORDER_STATUS_UNKNOWN",
+             "No reply. Check Quotex before trying again.", order_sent=None)
+    except Exception as exc:
+        fail(503, "ORDER_FAILED", str(exc) or type(exc).__name__,
+             order_sent=None)
+
+    if not ok:
+        fail(502, "ORDER_REJECTED", str(result), order_sent=False)
+
+    return {"success": True, "order_sent": True, "order": result}
 
 
 # ==========================================
 # DISCONNECT
 # ==========================================
 
-@app.post("/api/disconnect")
+@app.post("/api/disconnect", dependencies=PROTECTED)
 async def disconnect():
     global BROWSER_OPEN
     global BROWSER_LAST_EVENT
     global BROWSER_LAST_HEARTBEAT
 
+    await qx.close_client()
     BROWSER_OPEN = False
     BROWSER_LAST_HEARTBEAT = 0
     BROWSER_LAST_EVENT = utc_now()
@@ -530,7 +538,7 @@ async def disconnect():
         "connected": False,
         "account_verified": False,
         "browser_window_open": False,
-        "message": "SHIBL browser indicator cleared.",
+        "message": "Disconnected.",
         "timestamp": BROWSER_LAST_EVENT
     }
 

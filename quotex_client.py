@@ -4,6 +4,7 @@ import os
 import asyncio
 import math
 import inspect
+import time
 
 _client = None
 _connected = False
@@ -68,25 +69,10 @@ async def _discard_client():
             pass
 
 
-def _extract_balance(data, mode):
-    if not isinstance(data, dict):
-        raise RuntimeError("Fresh account balance unavailable.")
-
-    key = (
-        "demoBalance"
-        if mode == "PRACTICE"
-        else "liveBalance"
+async def _read_balance(client):
+    balance = float(
+        await asyncio.wait_for(_call(client.get_balance), timeout=25)
     )
-
-    if key not in data:
-        raise RuntimeError(
-            f"{mode} account balance unavailable."
-        )
-
-    try:
-        balance = float(data[key])
-    except (TypeError, ValueError):
-        raise RuntimeError("Invalid account balance.")
 
     if not math.isfinite(balance):
         raise RuntimeError("Invalid account balance.")
@@ -151,7 +137,9 @@ async def connect_account(account_type="PRACTICE"):
                 except Exception:
                     alive = False
 
-                if not alive:
+                # A live session cannot switch account type: reconnect.
+                api = getattr(_client, "api", None)
+                if not alive or getattr(api, "account_type", None) != expected:
                     await _discard_client()
 
             # Create a new client if necessary.
@@ -168,7 +156,9 @@ async def connect_account(account_type="PRACTICE"):
 
             # Connect to Quotex.
             if not await _call(_client.check_connect):
-                ok, reason = await _call(_client.connect)
+                ok, reason = await asyncio.wait_for(
+                    _call(_client.connect), timeout=60
+                )
 
                 if not ok:
                     raise RuntimeError(str(reason))
@@ -178,43 +168,9 @@ async def connect_account(account_type="PRACTICE"):
                     "Quotex API was not initialized."
                 )
 
-            # Clear the previous balance event.
-            await _client.api.event_registry.clear_event(
-                "balance_ready"
-            )
-
-            _client.api.account_balance = None
-
-            # Request account switching.
-            # Account mode is selected before connect(); do not send an unverified switch.
-
-            if not await _call(_client.check_connect):
-                raise RuntimeError(
-                    "Connection lost during account change."
-                )
-
-            # Verify the selected account.
+            # Verify the selected account, then read its balance.
             _verify_api_mode(_client, mode)
-
-            # Wait for a fresh balance event.
-            try:
-                balance_data = (
-                    await _client.api.event_registry.wait_event(
-                        "balance_ready",
-                        timeout=25
-                    )
-                )
-            except asyncio.TimeoutError:
-                raise RuntimeError(
-                    "Timed out waiting for fresh account balance."
-                )
-
-            balance = _extract_balance(
-                balance_data,
-                mode
-            )
-
-            # Verify again after receiving the balance.
+            balance = await _read_balance(_client)
             _verify_api_mode(_client, mode)
 
             if not await _call(_client.check_connect):
@@ -257,15 +213,10 @@ async def get_account():
 
     _verify_api_mode(_client, _account_mode)
 
-    balance_data = _client.api.account_balance
-
-    balance = _extract_balance(
-        balance_data,
-        _account_mode
-    )
-
-    if _verified_balance is None:
-        raise RuntimeError("Verified balance is unavailable.")
+    async with _lock:
+        if not _connected or _client is None:
+            raise RuntimeError("Quotex is not connected.")
+        balance = await _read_balance(_client)
 
     return {
         "account_mode": _account_mode,
@@ -331,7 +282,7 @@ async def get_assets():
     )
 
 
-async def get_candles(symbol, period=60):
+async def get_candles(symbol, period=60, limit=100):
 
     if not _connected or _client is None:
         raise RuntimeError("Quotex is not connected.")
@@ -359,15 +310,15 @@ async def get_candles(symbol, period=60):
         if not _connected or _client is None:
             raise RuntimeError("Quotex is not connected.")
 
-        await _call(
-            _client.start_candles_stream,
-            symbol,
-            period
-        )
-
-        data = await _call(
-            _client.get_realtime_candles,
-            symbol
+        data = await asyncio.wait_for(
+            _call(
+                _client.get_candles,
+                symbol,
+                time.time(),
+                period * limit,
+                period,
+            ),
+            timeout=30,
         )
 
     if not data:
@@ -403,7 +354,27 @@ async def get_candles(symbol, period=60):
         key=lambda item: item.get("time", 0)
     )
 
-    return result[-500:]
+    return result[-limit:]
+
+
+async def place_demo_order(asset, direction, amount, duration):
+    """PRACTICE only. Never retried: a retry could open a second trade."""
+
+    async with _lock:
+        if not _connected or not _account_verified or _client is None:
+            raise RuntimeError("Quotex is not connected.")
+
+        if _account_mode != "PRACTICE":
+            raise RuntimeError("Orders are allowed on PRACTICE only.")
+
+        _verify_api_mode(_client, "PRACTICE")
+
+        ok, info = await asyncio.wait_for(
+            _call(_client.buy, amount, asset, direction, duration),
+            timeout=30,
+        )
+
+    return bool(ok), info
 
 
 def connection_status():
@@ -412,7 +383,7 @@ def connection_status():
         "connected": _connected,
         "source": "PyQuotex",
         "account_mode": _account_mode,
-        "read_only": True,
+        "read_only": _account_mode != "PRACTICE",
         "account_verified": _account_verified,
         "balance": _verified_balance,
         "message": _message,

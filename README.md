@@ -26,32 +26,14 @@ uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
 ```
 
 ## API
-- GET `/` - server status
-- GET `/health` - health check
-- POST `/api/login` - connect a demo account
-- GET `/api/account` - account balance
-- POST `/api/command` - demo order only
-- POST `/api/logout` - close session
+Copy `.env.example` to `.env` and fill it in. Python 3.12+ is required.
 
-## Login request
-```json
-{
-  "email": "demo@example.com",
-  "password": "YOUR_DEMO_PASSWORD"
-}
-```
+- GET `/health`, GET `/api/status`
+- POST `/api/connect` `{"account_type": "PRACTICE"}`
+- GET `/api/account`, `/api/assets`, `/api/candles?asset=EURUSD_otc&period=60`
+- POST `/api/demo/order` `{"asset":"EURUSD_otc","direction":"call","amount":1,"duration":60}`
+- WS `/ws/market` (connection status)
+- POST `/api/disconnect`
 
-The login response returns `sessionToken`.
-Send it in later requests:
-`Authorization: Bearer YOUR_SESSION_TOKEN`
-
-## Demo-only safety
-This server is intended for demo accounts only.
-It does not provide a live trading endpoint.
-
-## Important limitations
-- PyQuotex is an unofficial third-party library, not an official Quotex API.
-- Session data is stored in server memory and is lost on restart.
-- Use one worker only with this in-memory session design.
-- Use HTTPS. Never commit account credentials or session tokens.
-- A successful order response does not mean the trade has won.
+With `SHIBL_API_KEY` set, send `Authorization: Bearer <key>` (WebSocket: `?key=<key>`).
+Orders are PRACTICE only. PyQuotex is unofficial and may break.

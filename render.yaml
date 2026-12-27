@@ -9,7 +9,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.9
+        value: 3.12.11
 
       - key: SESSION_TTL
         value: "43200"
@@ -21,4 +21,13 @@ services:
         value: "5"
 
       - key: CORS_ORIGINS
-        value: "*"
+        value: ""
+
+      - key: QUOTEX_EMAIL
+        sync: false
+
+      - key: QUOTEX_PASSWORD
+        sync: false
+
+      - key: SHIBL_API_KEY
+        sync: false
