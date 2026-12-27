@@ -1291,7 +1291,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         if (window.location.protocol !== 'file:' && window.location.hostname !== 'appassets.androidplatform.net') return window.location.origin;
         // Android package is served from file://; use the public SHIBL Render API by default.
         // This is a public endpoint URL, not a secret or credential.
-        return 'https://api-quotex9-8.onrender.com';
+        return 'https://api-quotex9.onrender.com';
       }
       async function subscriberApi(path, options) {
         var token = currentUserToken;
