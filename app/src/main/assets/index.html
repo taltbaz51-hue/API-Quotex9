@@ -2369,8 +2369,8 @@ div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
       btn.onclick=function(){h.full();};
       b.appendChild(cv);b.appendChild(btn);
     }
-    cv.style.display=window.__serverBridge?'none':'block';
-    if(window.__serverBridge)btn.style.display='none';else if(!cur)btn.style.display='block';
+    var off=window.__serverBridge&&!cur;cv.style.display=off?'none':'block';
+    if(off)btn.style.display='none';else if(!cur)btn.style.display='block';
   },500);
 })();
 </script>
