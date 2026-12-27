@@ -1503,6 +1503,49 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         syncAllStatusViews(); renderPairChips();
       }
 
+
+      // Receive read-only account snapshot from the trusted native Quotex WebView.
+      window.onShiblQuotexSnapshot = function (raw) {
+        try {
+          var snap = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          if (!snap || !snap.balanceFound || !snap.balanceText) return;
+          var host = String(snap.host || '').toLowerCase();
+          if (!(host === 'quotex.com' || host.endsWith('.quotex.com') ||
+                host === 'qxbroker.com' || host.endsWith('.qxbroker.com'))) return;
+
+          var mode = String(snap.accountType || '').toUpperCase();
+          if (mode !== 'LIVE' && mode !== 'PRACTICE') return;
+
+          var rawBalance = String(snap.balanceText).replace(/[^\d,.\-]/g, '');
+          if (rawBalance.includes(',') && rawBalance.includes('.')) {
+            rawBalance = rawBalance.replace(/,/g, '');
+          } else if (rawBalance.includes(',')) {
+            rawBalance = rawBalance.replace(',', '.');
+          }
+          var balance = Number(rawBalance);
+          if (!Number.isFinite(balance) || balance < 0) return;
+
+          accountMode = mode === 'LIVE' ? 'LIVE' : 'DEMO';
+          lastVerifiedBalance = balance;
+          accountSynced = true;
+          setText('capitalStat', '$' + balance.toFixed(2));
+
+          var ab = byId('accountBadgeType');
+          var sb = byId('accountSyncBadge');
+          var pl = byId('lionPoseLabel');
+          if (ab) {
+            ab.textContent = 'الحساب مربوط (' + accountMode + ')';
+            ab.className = 'font-body text-xs text-profit-green font-semibold';
+          }
+          if (sb) {
+            sb.textContent = 'تم جلب البيانات (' + accountMode + ')';
+            sb.className = 'font-mono text-[10px] text-profit-green';
+          }
+          if (pl) pl.textContent = 'تمت قراءة رصيد الحساب';
+          syncAllStatusViews();
+        } catch (e) {}
+      };
+
       function scheduleAutoReconnect() { if (manualDisconnect) return; var a = byId('autoConnectSaved'); if (!a || !a.checked || !serverApiBase) return; clearTimeout(reconnectTimer); var delay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts)); reconnectAttempts += 1; reconnectTimer = setTimeout(function () { window.connectServer(true); }, delay); }
       function connectWebSocket(wsUrlRaw) {
         if (serverSocket) { try { serverSocket.close(); } catch (e) {} serverSocket = null; }
