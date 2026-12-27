@@ -240,6 +240,12 @@ public class MainActivity extends Activity {
                 if (scheme == null || !scheme.equalsIgnoreCase("https")) return true;
                 return false;
             }
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                publishQuotexPageState(url);
+                startQuotexReadOnlySync(url);
+            }
         });
 
         quotexPanel.addView(quotexView, new FrameLayout.LayoutParams(
@@ -329,8 +335,58 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Read-only, on-device DOM observation. No cookies, passwords, SSIDs or tokens are accessed.
+    private void startQuotexReadOnlySync(String url) {
+        if (quotexView == null || shiblView == null || url == null) return;
+        Uri u = Uri.parse(url);
+        String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+        boolean trusted = h.equals("quotex.com") || h.endsWith(".quotex.com") ||
+                          h.equals("qxbroker.com") || h.endsWith(".qxbroker.com");
+        if (!trusted) return;
+        quotexView.postDelayed(() -> {
+            if (quotexView == null || shiblView == null) return;
+            String js = "(function(){try{" +
+                "var host=location.hostname.toLowerCase();" +
+                "if(!(host==='quotex.com'||host.endsWith('.quotex.com')||host==='qxbroker.com'||host.endsWith('.qxbroker.com')))return null;" +
+                "function vis(e){if(!e)return false;var r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';}" +
+                "var els=Array.from(document.querySelectorAll('body *')).filter(function(e){return vis(e)&&e.children.length<=2;});" +
+                "var labels=els.filter(function(e){var t=(e.innerText||e.textContent||'').trim();return t.length>0&&t.length<90&&/(balance|رصيد|баланс)/i.test(t);});" +
+                "var candidates=[];labels.forEach(function(e){var nodes=[e,e.parentElement,e.parentElement&&e.parentElement.parentElement];nodes.forEach(function(n){if(!n)return;var t=(n.innerText||n.textContent||'').replace(/\\s+/g,' ').trim();if(t.length<180&&/(\\d[\\d,. ]*)/.test(t))candidates.push(t);});});" +
+                "var bal=null;for(var i=0;i<candidates.length;i++){var m=candidates[i].match(/(?:balance|رصيد|баланс)[^0-9]{0,35}([0-9][0-9,. ]{0,18})|([0-9][0-9,. ]{0,18})[^0-9]{0,20}(?:USD|\\$|EUR|رصيد)/i);if(m){bal=(m[1]||m[2]||'').trim();break;}}" +
+                "var body=(document.body.innerText||'').slice(0,18000);var mode=/\\b(real|live)\\b|حقيقي/i.test(body)?'LIVE':(/\\b(demo|practice)\\b|تجريبي/i.test(body)?'PRACTICE':'UNKNOWN');" +
+                "return {host:host,accountType:mode,balanceText:bal,readAt:Date.now(),balanceFound:!!bal};" +
+                "}catch(e){return null;}})();";
+            quotexView.evaluateJavascript(js, value -> {
+                if (value == null || "null".equals(value) || shiblView == null) return;
+                try {
+                    Object parsed = new org.json.JSONTokener(value).nextValue();
+                    if (parsed instanceof String) parsed = new org.json.JSONTokener((String) parsed).nextValue();
+                    if (!(parsed instanceof org.json.JSONObject)) return;
+                    org.json.JSONObject data = (org.json.JSONObject) parsed;
+                    String host = data.optString("host", "").toLowerCase(java.util.Locale.ROOT);
+                    if (!(host.equals("quotex.com") || host.endsWith(".quotex.com") || host.equals("qxbroker.com") || host.endsWith(".qxbroker.com"))) return;
+                    String payload = data.toString();
+                    String call = "if(window.onShiblQuotexSnapshot){window.onShiblQuotexSnapshot(" + org.json.JSONObject.quote(payload) + ");}";
+                    shiblView.post(() -> { if (shiblView != null) shiblView.evaluateJavascript(call, null); });
+                } catch (Exception ignored) { }
+            });
+        }, 1800);
+    }
+
     /** Hides the window without destroying it, so the Quotex login is not lost. */
-    private void hideQuotex() {
+    private void hideQuotex() {    /** Reports only trusted Quotex page state; never exposes native methods to third-party JavaScript. */
+    private void publishQuotexPageState(String url) {
+        if (shiblView == null || url == null) return;
+        Uri uri = Uri.parse(url);
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+        boolean trusted = host.equals("quotex.com") || host.endsWith(".quotex.com") ||
+                          host.equals("qxbroker.com") || host.endsWith(".qxbroker.com");
+        if (!trusted) return;
+        String js = "if(window.onShiblQuotexPageState){window.onShiblQuotexPageState(" + org.json.JSONObject.quote(host) + ");}";
+        shiblView.post(() -> shiblView.evaluateJavascript(js, null));
+    }
+
+
         if (quotexFull) {
             closeFull();
             return;

@@ -2210,5 +2210,33 @@ html body #qxChart{height:290px!important;min-height:290px!important;flex:0 0 29
   }, 200);
 })();
 </script>
+<script id="shibl-local-quotex-readonly-sync">
+(function(){
+  'use strict';
+  function ensurePanel(){
+    var p=document.getElementById('shiblQxLocalSync');
+    if(!p){p=document.createElement('div');p.id='shiblQxLocalSync';p.dir='rtl';p.style.cssText='position:fixed;z-index:99999;bottom:8px;left:8px;right:8px;padding:8px 10px;border:1px solid #b88b27;border-radius:10px;background:#090909;color:#f6d77a;font:12px sans-serif;text-align:center;box-shadow:0 2px 12px #000';document.body.appendChild(p);}
+    return p;
+  }
+  window.onShiblQuotexPageState=function(host){
+    if(typeof host!=='string'||!/(^|\.)((quotex|qxbroker)\.com)$/.test(host))return;
+    window.shiblQuotexLocal={platformOpen:true,host:host,accountType:'UNKNOWN',balanceText:null,balanceFound:false};
+    ensurePanel().textContent='منصة Quotex مفتوحة — سجّل الدخول داخلها؛ بانتظار قراءة بيانات الحساب.';
+  };
+  window.onShiblQuotexSnapshot=function(raw){
+    var d;try{d=JSON.parse(raw);}catch(e){return;}
+    if(!d||typeof d.host!=='string'||!/(^|\.)((quotex|qxbroker)\.com)$/.test(d.host))return;
+    window.shiblQuotexLocal=d;
+    var p=ensurePanel();
+    if(d.balanceFound&&d.balanceText){
+      p.textContent='قراءة محلية من شاشة Quotex: '+d.balanceText+' | نوع الحساب: '+(d.accountType==='LIVE'?'حقيقي':d.accountType==='PRACTICE'?'تجريبي':'غير محدد')+' — تحقق من الرقم داخل المنصة.';
+    }else{
+      p.textContent='Quotex مفتوحة، لكن لم أتعرف على خانة الرصيد في هذه الصفحة. الحساب غير متزامن.';
+    }
+    document.dispatchEvent(new CustomEvent('shibl:quotex-snapshot',{detail:d}));
+  };
+})();
+</script>
+
 </body>
 </html>
