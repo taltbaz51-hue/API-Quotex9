@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private android.animation.ObjectAnimator scanAnim;
     private android.widget.Button backButton;
 
-    private static final String SHIBL_HOME = "https://shibl-trading.onrender.com/";
+    private static final String SHIBL_HOME = "https://appassets.androidplatform.net/assets/index.html";
     private static final String QUOTEX_HOME = "https://quotex.com/";
 
     /** Exposed to the bundled SHIBL page only (file:///android_asset): places the Quotex window inside its box. */
