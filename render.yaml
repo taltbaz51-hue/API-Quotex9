@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: shibl-trading
+    runtime: python
+    plan: free
+    healthCheckPath: /health
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    envVars:
+      - key: SHIBL_QUOTEX_MODE
+        value: browser_bridge
+      - key: SHIBL_ALLOW_REAL
+        value: "false"
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SHIBL_DATA_DIR
+        value: ./data
+      - key: SHIBL_ALLOW_REGISTRATION
+        value: "true"
+      - key: SHIBL_REQUIRE_ACTIVATION
+        value: "true"
+      - key: SHIBL_OWNER_PIN
+        sync: false
+      - key: SHIBL_BRIDGE_KEY
+        generateValue: true
+      - key: SHIBL_ADMIN_KEY
+        generateValue: true

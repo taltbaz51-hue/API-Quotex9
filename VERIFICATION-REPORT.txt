@@ -1,0 +1,31 @@
+SHIBL API-Quotex8 update 0.3.6 — owner/subscriber access gate
+
+- Unified entry gate is displayed before the SHIBL interface.
+- Owner PIN opens the full private owner section and subscription controls.
+- First successful owner activation binds the owner credential to that device; another device is rejected.
+- Subscriber activation keys are one-time and bound to the first device that claims them.
+- Same-device subscriber access resumes without asking for the key again.
+- Revoked or expired subscriber keys invalidate device-session access server-side.
+- Owner panel retains server URL, strategy, risk, account and subscription management sections.
+- New locally bundled SHIBL lion emblem is included in web and Android assets; FastAPI serves it at /shibl-lion-emblem.png.
+- Android first launch asks for the server URL only if no server URL was previously saved. Hosted web uses same-origin server detection.
+- Owner PIN initialization fails closed unless SHIBL_OWNER_PIN is configured (16+ characters). A database containing the old published development PIN is rotated to the configured Render value.
+- Python syntax check passed.
+- Inline JavaScript syntax checks passed with Node.js.
+- Android web/assets copies of index.html, WakerBlock.js and indicators.js match their source copies.
+- Automated tests: 27 passed.
+- APK was not built: Android SDK/Gradle are not installed in this environment. GitHub Actions workflow is configured to build it after push.
+- Deploy main.py, user_store.py, index.html and shibl-lion-emblem.png together before using the updated app.
+- Quotex connection/order execution is not verified by this access-gate update.
+
+
+FINAL CANDIDATE PATCH — FRONTEND SESSION / WAKER
+- Subscriber activation and device-session resume now verify /api/auth/me and persist the token only after verification.
+- Subscriber API helper sends Authorization: Bearer and clears expired/revoked sessions.
+- STANDARD/OTC selection is saved through the authenticated per-user market endpoint.
+- Start control polls /api/waker/best-live every 5 seconds for 60/180/300-second frames. Signals are displayed only when score >=69 and userEligible is true.
+- Signal presentation is explicitly read-only. The trade button remains clickable but explains that no order is sent because no verified Quotex adapter exists.
+- Android index.html asset is byte-identical to the web index.html. Lion emblem, WakerBlock.js and indicators.js Android assets match their source copies.
+- Python compilation passed; pytest: 29 passed; Node.js syntax check passed for all 3 non-empty inline scripts; bash -n passed for deployment scripts.
+- APK build was not run because Android SDK/Gradle are not available in this environment.
+- Quotex account bridge, trusted Quotex-matched candle feed, balance sync, asset switching and DEMO/REAL order execution remain unavailable. Do not claim live trading readiness.

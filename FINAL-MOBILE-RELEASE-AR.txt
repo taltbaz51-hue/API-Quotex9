@@ -1,0 +1,16 @@
+SHIBL V62 - حزمة التسليم للهاتف
+
+الحزمة تحتوي مشروع Android وواجهة الويب وواجهة API وملف GitHub Actions لبناء APK.
+
+بناء APK:
+- افتح GitHub repository ثم Actions.
+- اختر Build SHIBL Android APK.
+- اضغط Run workflow.
+- عند نجاح المهمة افتح artifact باسم shibl-trading-debug-apk ونزّل ZIP ثم استخرج app-debug.apk.
+
+مهم:
+- هذا Debug APK وليس إصدار متجر موقعاً.
+- وجود سيرفر API لا يعني أن حساب Quotex متصل.
+- ملف README-TERMUX-AR.md يوضح حدود بيانات المحاكاة والاتصال.
+- التداول الحقيقي غير مفعّل افتراضياً؛ لا تضع كلمات المرور أو SSID داخل GitHub.
+- لا يوجد gradle wrapper داخل الحزمة؛ GitHub Actions يثبت Gradle 8.9 ويشغّل البناء.

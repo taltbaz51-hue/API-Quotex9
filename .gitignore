@@ -1,0 +1,47 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+*.pyo
+*.pyn
+.pytest_cache/
+*.sqlite3
+data/
+.venv/
+backups/
+
+# Local secrets and runtime data
+.env
+.env.*
+!.env.example
+data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Python and test artifacts
+__pycache__/
+.pytest_cache/
+.venv/
+*.py[cod]
+
+# Android / Gradle build artifacts and local SDK config
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Local backup and deleted files
+*.bak
+*.bak-*
+.trashed-*
+
+.env
+session.json
+settings/
+.venv/

@@ -1,0 +1,31 @@
+
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.shibl.trading'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.shibl.trading'
+        minSdk 23
+        targetSdk 35
+        versionCode 14
+        versionName '0.3.6-r6'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+
+        debug {
+            debuggable true
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
