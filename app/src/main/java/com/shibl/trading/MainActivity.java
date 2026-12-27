@@ -44,6 +44,59 @@ public class MainActivity extends Activity {
     private View scanLine;
     private View scanBand;
     private View platformFrame;
+    private View candleLine;
+    private android.animation.ValueAnimator candleAnim;
+    private float chartX = 0f, chartY = 0.12f, chartW = 1f, chartH = 0.55f; // fractions of the platform view
+    private boolean onTradePage = false;
+
+    /** Quotex serves the same platform from these addresses (quotex.com redirects). */
+    private static boolean isQuotexHost(String h) {
+        if (h == null) return false;
+        h = h.toLowerCase(java.util.Locale.ROOT);
+        for (String d : new String[] {"quotex.com", "qxbroker.com", "market-qx.trade", "market-qx.pro"}) {
+            if (h.equals(d) || h.endsWith("." + d)) return true;
+        }
+        return false;
+    }
+
+    /** Height hidden behind the front camera / status area. */
+    private int cameraInset() {
+        int px = dp(32);
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id > 0) px = Math.max(px, getResources().getDimensionPixelSize(id));
+        if (android.os.Build.VERSION.SDK_INT >= 28 && root.getRootWindowInsets() != null
+                && root.getRootWindowInsets().getDisplayCutout() != null) {
+            px = Math.max(px, root.getRootWindowInsets().getDisplayCutout().getSafeInsetTop());
+        }
+        return px;
+    }
+
+    /** Silver line that sweeps across the candles once the user is on the trading page. */
+    private void placeCandleLine() {
+        if (candleLine == null) return;
+        boolean show = quotexFull && onTradePage && quotexView.getWidth() > 0;
+        if (!show) {
+            candleLine.setVisibility(View.GONE);
+            if (candleAnim != null) { candleAnim.cancel(); candleAnim = null; }
+            return;
+        }
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(24), Math.round(chartH * quotexView.getHeight()));
+        at.leftMargin = quotexView.getLeft() - quotexPanel.getPaddingLeft();
+        at.topMargin = quotexView.getTop() - quotexPanel.getPaddingTop() + Math.round(chartY * quotexView.getHeight());
+        candleLine.setLayoutParams(at);
+        candleLine.setVisibility(View.VISIBLE);
+        if (candleAnim == null) {
+            candleAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            candleAnim.setDuration(2600);
+            candleAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            candleAnim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            candleAnim.addUpdateListener(a -> {
+                float travel = Math.max(0f, chartW * quotexView.getWidth() - dp(24));
+                candleLine.setTranslationX(chartX * quotexView.getWidth() + (float) a.getAnimatedValue() * travel);
+            });
+            candleAnim.start();
+        }
+    }
     private android.animation.ObjectAnimator scanAnim;
     private android.widget.Button backButton;
     private android.widget.LinearLayout topBar;
@@ -340,6 +393,16 @@ public class MainActivity extends Activity {
         edgeAt.setMargins(dp(7), dp(77), dp(7), dp(27));
         quotexPanel.addView(platformFrame, edgeAt);
 
+        candleLine = new View(this);
+        candleLine.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
+            new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {0x00C0C8D6, 0x55C0C8D6, 0x00C0C8D6}),
+            new android.graphics.drawable.InsetDrawable(
+                new android.graphics.drawable.ColorDrawable(0xFFE8EDF5), dp(11), 0, dp(11), 0)}));
+        candleLine.setVisibility(View.GONE);
+        quotexPanel.addView(candleLine, new FrameLayout.LayoutParams(dp(24), 1));
+
         // Sits on top of the SHIBL page; the page tells us where its platform box is (placeQuotex).
         root.addView(quotexPanel, new FrameLayout.LayoutParams(1, 1));
         quotexPanel.setElevation(20f);
@@ -353,6 +416,7 @@ public class MainActivity extends Activity {
     private void openFull() {
         showQuotex();
         quotexFull = true;
+        quotexPanel.setPadding(0, cameraInset(), 0, 0); // keep the bar below the camera
         FrameLayout.LayoutParams view = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
         view.setMargins(dp(8), dp(78), dp(8), dp(28)); // gap above and below
         quotexView.setLayoutParams(view);
@@ -376,6 +440,8 @@ public class MainActivity extends Activity {
     private void closeFull() {
         quotexFull = false;
         quotexWanted = false;
+        quotexPanel.setPadding(0, 0, 0, 0);
+        placeCandleLine();
         FrameLayout.LayoutParams view = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
         view.setMargins(0, 0, 0, 0);
         quotexView.setLayoutParams(view);
@@ -410,19 +476,20 @@ public class MainActivity extends Activity {
         if (quotexView == null || shiblView == null || url == null) return;
         Uri u = Uri.parse(url);
         String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
-        boolean trusted = h.equals("quotex.com") || h.endsWith(".quotex.com") ||
-                          h.equals("qxbroker.com") || h.endsWith(".qxbroker.com");
+        boolean trusted = isQuotexHost(h);
         if (!trusted) return;
         String js = "(function(){try{" +
             "var host=location.hostname.toLowerCase();" +
-            "if(!(host==='quotex.com'||host.endsWith('.quotex.com')||host==='qxbroker.com'||host.endsWith('.qxbroker.com')))return null;" +
+            "if(!/(^|\\.)(quotex\\.com|qxbroker\\.com|market-qx\\.(trade|pro))$/.test(host))return null;" +
             "function vis(e){if(!e)return false;var r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';}" +
             "var els=Array.from(document.querySelectorAll('body *')).filter(function(e){return vis(e)&&e.children.length<=2;});" +
-            "var labels=els.filter(function(e){var t=(e.innerText||e.textContent||'').trim();return t.length>0&&t.length<90&&/(balance|رصيد|баланс)/i.test(t);});" +
+            "var labels=els.filter(function(e){var t=(e.innerText||e.textContent||'').trim();return t.length>0&&t.length<90&&/(balance|رصيد|баланс|demo account|live account|حساب تجريبي|الحساب التجريبي|حساب حقيقي|الحساب الحقيقي)/i.test(t);});" +
             "var candidates=[];labels.forEach(function(e){var nodes=[e,e.parentElement,e.parentElement&&e.parentElement.parentElement];nodes.forEach(function(n){if(!n)return;var t=(n.innerText||n.textContent||'').replace(/\\s+/g,' ').trim();if(t.length<180&&/(\\d[\\d,. ]*)/.test(t))candidates.push(t);});});" +
-            "var bal=null,box='';for(var i=0;i<candidates.length;i++){var m=candidates[i].match(/(?:balance|رصيد|баланс)[^0-9]{0,35}([0-9][0-9,. ]{0,18})|([0-9][0-9,. ]{0,18})[^0-9]{0,20}(?:USD|\\$|EUR|رصيد)/i);if(m){bal=(m[1]||m[2]||'').trim();box=candidates[i];break;}}" +
-            "var p=location.pathname.toLowerCase(),d=/demo|practice|تجريبي/i.test(box),l=/real|live|حقيقي/i.test(box);var mode=p.indexOf('demo-trade')>=0?'PRACTICE':(/\\/trade\\/?$/.test(p)?'LIVE':(d&&!l?'PRACTICE':(l&&!d?'LIVE':'UNKNOWN')));" +
-            "return {host:host,accountType:mode,balanceText:bal,readAt:Date.now(),balanceFound:!!bal};" +
+            "var bal=null,box='';for(var i=0;i<candidates.length;i++){var m=candidates[i].match(/(?:balance|رصيد|баланс|demo account|live account|التجريبي|تجريبي|الحقيقي|حقيقي)[^0-9]{0,35}([0-9][0-9,. ]{0,18})|([0-9][0-9,. ]{0,18})[^0-9]{0,20}(?:USD|\\$|EUR|رصيد)/i);if(m){bal=(m[1]||m[2]||'').trim();box=candidates[i];break;}}" +
+            "if(!bal){for(var k=0;k<els.length;k++){var e=els[k],t=(e.innerText||'').replace(/\\s+/g,' ').trim(),r=e.getBoundingClientRect();if(r.top<innerHeight*0.15&&/^(\\$|€)\\s?[0-9][0-9, ]*\\.[0-9]{2}$/.test(t)){bal=t.replace(/[^0-9,.]/g,'');break;}}}" +
+                "var chart=null,big=0;Array.from(document.querySelectorAll('canvas')).forEach(function(c){var r=c.getBoundingClientRect(),a=r.width*r.height;if(vis(c)&&a>big){big=a;chart={x:r.left/innerWidth,y:r.top/innerHeight,w:r.width/innerWidth,h:r.height/innerHeight};}});" +
+                "var p=location.pathname.toLowerCase(),d=/demo|practice|تجريبي/i.test(box),l=/real|live|حقيقي/i.test(box);var mode=p.indexOf('demo-trade')>=0?'PRACTICE':(/\\/trade\\/?$/.test(p)?'LIVE':(d&&!l?'PRACTICE':(l&&!d?'LIVE':'UNKNOWN')));" +
+            "return {host:host,accountType:mode,balanceText:bal,readAt:Date.now(),balanceFound:!!bal,chart:chart,trading:/trade/.test(p)};" +
             "}catch(e){return null;}})();";
         quotexView.evaluateJavascript(js, value -> {
             if (value == null || "null".equals(value) || shiblView == null) return;
@@ -432,7 +499,16 @@ public class MainActivity extends Activity {
                 if (!(parsed instanceof org.json.JSONObject)) return;
                 org.json.JSONObject data = (org.json.JSONObject) parsed;
                 String host = data.optString("host", "").toLowerCase(java.util.Locale.ROOT);
-                if (!(host.equals("quotex.com") || host.endsWith(".quotex.com") || host.equals("qxbroker.com") || host.endsWith(".qxbroker.com"))) return;
+                if (!isQuotexHost(host)) return;
+                    onTradePage = data.optBoolean("trading", false);
+                    org.json.JSONObject c = data.optJSONObject("chart");
+                    if (c != null && c.optDouble("w", 0) > 0.3 && c.optDouble("h", 0) > 0.2) {
+                        chartX = (float) Math.max(0, c.optDouble("x", 0));
+                        chartY = (float) Math.max(0, c.optDouble("y", 0.12));
+                        chartW = (float) Math.min(1 - chartX, c.optDouble("w", 1));
+                        chartH = (float) Math.min(1 - chartY, c.optDouble("h", 0.55));
+                    }
+                    placeCandleLine();
                 String payload = data.toString();
                 String call = "if(window.onShiblQuotexSnapshot){window.onShiblQuotexSnapshot(" + org.json.JSONObject.quote(payload) + ");}";
                 shiblView.post(() -> { if (shiblView != null) shiblView.evaluateJavascript(call, null); });
@@ -458,8 +534,7 @@ public class MainActivity extends Activity {
         if (shiblView == null || url == null) return;
         Uri uri = Uri.parse(url);
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
-        boolean trusted = host.equals("quotex.com") || host.endsWith(".quotex.com") ||
-                          host.equals("qxbroker.com") || host.endsWith(".qxbroker.com");
+        boolean trusted = isQuotexHost(host);
         if (!trusted) return;
         String js = "if(window.onShiblQuotexPageState){window.onShiblQuotexPageState(" + org.json.JSONObject.quote(host) + ");}";
         shiblView.post(() -> shiblView.evaluateJavascript(js, null));
@@ -509,6 +584,8 @@ public class MainActivity extends Activity {
         scanBand.setVisibility(View.GONE);
         platformFrame.setVisibility(View.GONE);
 
+        quotexPanel.setPadding(0, 0, 0, 0);
+        candleLine.setVisibility(View.GONE);
         quotexPanel.setLayoutParams(lp);
         quotexPanel.bringToFront();
         quotexPanel.setVisibility(View.VISIBLE);
