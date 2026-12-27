@@ -1019,26 +1019,11 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         if (!qxTimer) qxTimer = setInterval(qxDrawTick, 500);
         qxDrawTick();
       }
-      async function qxOpen() {
-        var box = byId('inBotPlatformBox'); if (!box || !ownerSession) return;
-        serverApiBase = serverApiBase || getShiblApiBase(); if (!serverApiBase) return;
-        var st = await (await fetch(serverApiBase + '/api/bootstrap')).json();
-        if (st.bridge_connected) { await window.connectServer(true); qxShowChart(); return; }
-        if (byId('qxPanel')) return;
-        var p = document.createElement('div'); p.id = 'qxPanel';
-        p.className = 'absolute inset-0 z-20 flex flex-col justify-center gap-3 p-6 bg-obsidian-void';
-        p.innerHTML = '<p class="text-center text-sm font-bold text-gold-bright">تسجيل الدخول إلى Quotex</p>' +
-          ['qxEmail" type="email" placeholder="الإيميل', 'qxPass" type="password" placeholder="كلمة السر'].map(function (a) { return '<input id="' + a + '" dir="ltr" class="w-full h-11 px-3 rounded-lg bg-obsidian-void border border-obsidian-border text-silver-bright text-sm">'; }).join('') +
-          '<button type="button" id="qxGo" class="glass-btn btn-emerald-pro h-11 rounded-lg text-sm font-bold">دخول</button><p id="qxMsg" class="text-center text-xs text-lux-muted"></p>';
-        box.appendChild(p); box.scrollIntoView({ block: 'center' });
-        byId('qxGo').onclick = async function () {
-          this.disabled = true; byId('qxMsg').textContent = 'جارٍ الدخول… إذا طُلب رمز التحقق اكتبه في ترمكس';
-          try {
-            var r = await qxCall('/api/quotex/login', { email: byId('qxEmail').value, password: byId('qxPass').value });
-            if (!r.connected) throw new Error(r.message);
-            p.remove(); await window.connectServer(); qxShowChart();
-          } catch (e) { byId('qxMsg').textContent = e.message; this.disabled = false; }
-        };
+      function qxOpen() {
+        var box = byId('inBotPlatformBox');
+        if (!box || !ownerSession) return;
+        // Keep the SHIBL chart; platform login is handled in the native WebView.
+        qxShowChart();
       }
       setInterval(function () { if (!ownerSession) qxAsked = false; else if (!qxAsked) { qxAsked = true; qxOpen().catch(function () { qxAsked = false; }); } }, 1500);
       async function qxAutoTrade() {
@@ -1071,17 +1056,17 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         } catch (e) { qxTrading = false; qx.trade = null; stop(e.message); }
       }
       window.openPlatformInsideBotWindow = async function () {
-        var ifr = byId('platformIframe'), col = byId('inBotPlatformCollapsed'), wel = byId('platformWelcomeBox'), box = byId('inBotPlatformBox');
+        var ifr = byId('platformIframe');
+        var col = byId('inBotPlatformCollapsed');
+        var wel = byId('platformWelcomeBox');
         if (ifr) { ifr.classList.add('hidden'); ifr.removeAttribute('src'); }
         if (col) col.classList.add('hidden');
-        if (window.ShiblHost) {
-          // The platform appears only inside this box (native window placed on top of it).
-          if (wel) wel.classList.add('hidden');
-          var sec = byId('tradingPlatformSection'); if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'center' });
-          try { window.ShiblHost.show(); } catch (e) {}
-          platStartTracking();
+        if (wel) wel.classList.add('hidden');
+
+        // Quotex opens in its own native screen; the SHIBL chart stays underneath.
+        if (window.ShiblHost && window.ShiblHost.full) {
+          try { window.ShiblHost.full(); } catch (e) {}
         } else {
-          if (wel) wel.classList.add('hidden');
           await qxOpen();
         }
       };
@@ -1090,38 +1075,25 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         await window.openPlatformInsideBotWindow();
       };
 
+      var shiblQuotexWindowOpen = false;
       window.togglePlatformVisibility = function () {
-        var col = byId('inBotPlatformCollapsed'), box = byId('inBotPlatformBox'), btn = byId('toggleWinBtn');
-        if (!col || !box) return;
-        if (col.classList.contains('hidden')) {
-          if (window.ShiblHost) { try { window.ShiblHost.hide(); } catch (e) {} }
-          col.classList.remove('hidden');
-          if (byId('qxPanel')) byId('qxPanel').classList.add('hidden');
-          if (!box.classList.contains('fixed')) box.style.height = '120px';
-          if (btn) btn.textContent = currentLang === 'ar' ? 'إظهار' : 'Show';
+        var btn = byId('toggleWinBtn');
+        if (shiblQuotexWindowOpen) {
+          if (window.ShiblHost) {
+            try { window.ShiblHost.hide(); } catch (e) {}
+          }
+          shiblQuotexWindowOpen = false;
+          if (btn) btn.textContent = currentLang === 'ar' ? 'إظهار المنصة' : 'Show platform';
         } else {
-          col.classList.add('hidden');
-          if (byId('qxPanel')) byId('qxPanel').classList.remove('hidden');
-          if (!box.classList.contains('fixed')) box.style.height = '300px';
-          if (btn) btn.textContent = I18N[currentLang].collapseBtn;
+          shiblQuotexWindowOpen = true;
           window.openPlatformInsideBotWindow();
+          if (btn) btn.textContent = currentLang === 'ar' ? 'إخفاء المنصة' : 'Hide platform';
         }
       };
 
 
       window.togglePlatformFullscreen = function () {
-        var box = byId('inBotPlatformBox'); if (!box) return;
-        box.className = box.classList.contains('fixed') ? 'relative w-full h-[300px] bg-obsidian-void flex flex-col items-center justify-center overflow-hidden' : 'fixed inset-3 z-50 rounded-2xl border-2 border-silver-bright bg-obsidian-void flex flex-col items-center justify-center overflow-hidden shadow-2xl';
-        box.style.height = '';
-        var full = box.classList.contains('fixed'), back = byId('qxBack');
-        // leave room for the back button on top and the dock below (the Android platform view follows this box)
-        box.style.top = full ? '64px' : ''; box.style.bottom = full ? '80px' : '';
-        if (full && !back) {
-          back = document.createElement('button'); back.id = 'qxBack'; back.type = 'button'; back.textContent = 'تصغير المنصة والعودة للبوت';
-          back.className = 'glass-btn btn-emerald-pro fixed rounded-lg text-sm font-bold';
-          back.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;height:44px;z-index:100';
-          back.onclick = window.togglePlatformFullscreen; document.body.appendChild(back);
-        } else if (!full && back) back.remove();
+        window.openPlatformInsideBotWindow();
       };
 
       async function enableScreenAndAudioKeepAlive() {
@@ -2199,65 +2171,16 @@ html body #candleProgressBar,html body #qxTradeBar{box-shadow:0 0 6px var(--qx,#
 <style>
 #qxArt .qx-hide{background:#050402}
 #qxCount3{text-align:center;font:700 11px system-ui;color:#fbe7a8;border:1px solid rgba(212,175,55,.6);border-radius:999px;padding:3px;margin:3px 0}
-#qxWin{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.85);display:none;padding:14px}
-#qxWin.open{display:flex}
-#qxWin>div{display:flex;flex-direction:column;gap:8px;width:100%;margin:auto;max-width:430px;height:88%;border:1.5px solid #d4af37;border-radius:18px;background:#05060a;padding:10px;box-shadow:0 0 18px rgba(212,175,55,.5)}
-#qxWin button{border:1.5px solid #d4af37;border-radius:12px;padding:9px;color:#fbe7a8;font-weight:700;background:#14100a}
-#qxWinInfo{color:#fff;text-align:center;font:700 13px system-ui}
-.wChart{position:relative;flex:1;min-height:0;overflow:hidden;border:1px solid #d4af37;border-radius:12px;background:#05070a}
-#qxWin canvas{width:100%;height:100%;display:block}
-.wChart u{position:absolute;top:0;bottom:0;width:30px;background:linear-gradient(90deg,transparent,rgba(245,196,67,.35),transparent);border-left:2px solid transparent;animation:wScan 1.8s ease-in-out infinite alternate;pointer-events:none}
-.wChart u::after{content:"";position:absolute;top:0;bottom:0;left:14px;width:2px;background:#f5c443;box-shadow:0 0 10px 3px #f5c443}
-@keyframes wScan{from{left:0}to{left:calc(100% - 30px)}}
-.wBar{display:flex;gap:6px}.wBar span{flex:1;text-align:center;border:1px solid rgba(212,175,55,.6);border-radius:10px;padding:4px;font:700 10px system-ui;color:#fbe7a8}.wBar b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wMeter{height:8px;border:1px solid #d4af37;border-radius:9px;overflow:hidden;direction:ltr}.wMeter i{display:block;height:100%;width:0;transition:width .5s}
-#wHist{display:flex;gap:5px;justify-content:center;min-height:22px}#wHist span{border:1px solid;border-radius:8px;padding:2px 6px;font:700 11px monospace}
 </style>
 <script>
 (function () {
-  function $(i) { return document.getElementById(i); }
-  var art = $('qxArt');
-  if (art) { var h = document.createElement('span'); h.className = 'qx-hide'; h.style.cssText = 'left:6%;top:56%;width:32%;height:11%'; art.appendChild(h); }
-  var box = $('preTradeBanner');
-  if (box) { var n = document.createElement('div'); n.id = 'qxCount3'; n.textContent = 'عداد الشموع: 0 / 3'; box.appendChild(n); }
-  var win = document.createElement('div'); win.id = 'qxWin'; win.dir = 'rtl';
-  win.innerHTML = '<div><button type="button" id="wBack">✕ العودة إلى الشبل</button><div class="wBar"><span>الصفقات<b id="wN">0</b></span><span style="color:#22c55e">الربح<b id="wW">0</b></span><span style="color:#ff5c5f">الخسارة<b id="wL">0</b></span></div>' +
-    '<div class="wBar"><span>الزوج<b id="wP" dir="ltr">—</b></span><span>قوة الإشارة<b id="wS">—</b></span><span>الشمعات<b id="wC" dir="ltr">0 / 3</b></span></div><div class="wMeter"><i id="wM"></i></div><div id="wHist" dir="ltr"></div>' +
-    '<p id="qxWinInfo"></p><div class="wChart"><canvas></canvas><u></u></div><button type="button" id="wOpen" hidden>فتح منصة Quotex</button></div>';
-  document.body.appendChild(win);
-  var cv = win.querySelector('canvas'), timer = 0, hist = [], lastPair = '';
-  function text(id) { var e = $(id); return e ? e.textContent.trim() : ''; }
-  function draw() {
-    var q = window.qxState || {}, src = $('qxChart'), g = cv.getContext('2d'), cur = q.cCur, c = q.candles || [];
-    var w = cv.clientWidth * 2, h = cv.clientHeight * 2; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    g.clearRect(0, 0, w, h); if (src && src.width) g.drawImage(src, 0, 0, w, h);
-    $('wN').textContent = text('topTradesCount') || '0'; $('wW').textContent = text('topWinsText') || '0'; $('wL').textContent = text('topLossesText') || '0';
-    var name = q.focus ? (q.names || {})[q.focus] || q.focus : '—', has = cur && cur.score !== null && cur.score !== undefined, up = has && cur.bias === 'CALL', col = up ? '#22c55e' : '#ff5c5f';
-    $('wP').textContent = name; $('wS').textContent = has ? (up ? '▲ شراء ' : '▼ هبوط ') + cur.score + '%' : '—'; $('wS').style.color = has ? col : '';
-    $('wM').style.width = (has ? cur.score : 0) + '%'; $('wM').style.background = col;
-    // one box per candle: it follows the live score until that candle closes
-    if (name !== lastPair) { lastPair = name; hist = []; }
-    if (has && c.length > 1) {
-      var key = c[c.length - 2].timestamp, last = hist[hist.length - 1];
-      if (!last || last.key !== key) { hist.push({ key: key }); hist = hist.slice(-6); last = hist[hist.length - 1]; }
-      last.score = cur.score; last.col = col;
-    }
-    var box = $('wHist'); box.innerHTML = '';
-    hist.forEach(function (x) { var e = document.createElement('span'); e.textContent = x.score + '%'; e.style.borderColor = e.style.color = x.col; box.appendChild(e); });
-    var count = text('qxCount3').match(/(\d) \/ 3/); $('wC').textContent = (count ? count[1] : '0') + ' / 3';
-    if (window.ShiblHost && window.ShiblHost.status) window.ShiblHost.status('الصفقات ' + $('wN').textContent + '  •  ربح ' + $('wW').textContent + '  •  خسارة ' + $('wL').textContent + '\n' + name + '  •  ' + $('wS').textContent + '  •  شمعة ' + $('wC').textContent);
-    var running = !!document.querySelector('#power.bot-running-ring');
-    win.querySelector('u').style.display = running ? 'block' : 'none';
-    $('qxWinInfo').textContent = !(src && src.width) ? 'بانتظار الاتصال بالمنصة…' : running ? 'المساح يفحص: ' + (q.pairs || []).length + ' زوج' : 'المساح متوقف';
+  var box = document.getElementById('preTradeBanner');
+  if (box && !document.getElementById('qxCount3')) {
+    var n = document.createElement('div');
+    n.id = 'qxCount3';
+    n.textContent = 'عداد الشموع: 0 / 3';
+    box.appendChild(n);
   }
-  $('wBack').onclick = function () { win.classList.remove('open'); clearInterval(timer); };
-  $('wOpen').onclick = function () { window.ShiblHost.full(); };
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('button'); if (!b || b.id === 'wOpen' || b.textContent.indexOf('الدخول إلى المنصة') === -1) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    $('wOpen').hidden = !(window.ShiblHost && window.ShiblHost.full);
-    win.classList.add('open'); clearInterval(timer); draw(); timer = setInterval(draw, 100);
-  }, true);
 })();
 </script>
 <style id="shibl-v59">

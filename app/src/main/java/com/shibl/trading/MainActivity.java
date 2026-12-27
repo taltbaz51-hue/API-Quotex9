@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void full() { runOnUiThread(() -> shiblView.evaluateJavascript("window.openPlatformInsideBotWindow&&window.openPlatformInsideBotWindow()", null)); }
+        public void full() { runOnUiThread(() -> openFull()); }
 
         @JavascriptInterface
         public void show() { runOnUiThread(() -> showQuotex()); }
@@ -236,9 +236,9 @@ public class MainActivity extends Activity {
         quotexView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                String host = request.getUrl().getHost();
-                if (host == null) return true;
-                return !(host.equals("quotex.com") || host.endsWith(".quotex.com"));
+                String scheme = request.getUrl().getScheme();
+                if (scheme == null || !scheme.equalsIgnoreCase("https")) return true;
+                return false;
             }
         });
 
@@ -248,7 +248,10 @@ public class MainActivity extends Activity {
         backButton = new android.widget.Button(this);
         backButton.setText("خروج");
         backButton.setVisibility(View.GONE);
-        backButton.setOnClickListener(v -> hideQuotex());
+        backButton.setOnClickListener(v -> {
+            if (quotexFull) closeFull();
+            else hideQuotex();
+        });
         quotexPanel.addView(backButton, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, dp(52)));
 
@@ -303,6 +306,7 @@ public class MainActivity extends Activity {
 
     private void closeFull() {
         quotexFull = false;
+        quotexWanted = false;
         FrameLayout.LayoutParams view = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
         view.topMargin = 0;
         quotexView.setLayoutParams(view);
@@ -327,6 +331,10 @@ public class MainActivity extends Activity {
 
     /** Hides the window without destroying it, so the Quotex login is not lost. */
     private void hideQuotex() {
+        if (quotexFull) {
+            closeFull();
+            return;
+        }
         quotexWanted = false;
         if (quotexPanel != null) {
             quotexPanel.setVisibility(View.INVISIBLE);
@@ -369,12 +377,12 @@ public class MainActivity extends Activity {
         lp.leftMargin = left;
         lp.topMargin = top;
 
-        // Toolbar inside the box: exit button, then the bot's counters, then the platform.
+        // Embedded mode: let the official Quotex page fill the entire platform box.
         FrameLayout.LayoutParams web = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
-        web.topMargin = dp(110);
+        web.topMargin = 0;
         quotexView.setLayoutParams(web);
-        backButton.setVisibility(View.VISIBLE);
-        statusBar.setVisibility(View.VISIBLE);
+        backButton.setVisibility(View.GONE);
+        statusBar.setVisibility(View.GONE);
 
         quotexPanel.setLayoutParams(lp);
         quotexPanel.bringToFront();
