@@ -182,7 +182,7 @@ def _owner_device_digest(device_key: str) -> str:
     return __import__("hashlib").sha256(device_key.encode("utf-8")).hexdigest()
 
 def _owner_device_record():
-    return user_store.get_owner_config("owner_device_hash")
+    return os.getenv("SHIBL_OWNER_DEVICE", "").strip() or user_store.get_owner_config("owner_device_hash")
 
 @app.get("/api/owner/device-check")
 async def owner_device_check(x_owner_device: str = Header(default="")):
@@ -221,37 +221,28 @@ def require_admin(x_admin_key: str = Header(default=""), x_owner_session: str = 
 
 @app.post("/api/access/activate")
 async def access_activate(data: AccessActivateRequest):
-    """One entry gate: the owner PIN unlocks the bound owner device; a subscriber key is single-use."""
-    device_digest = _owner_device_digest(data.device_key)
-    no_pin = False  # PIN is always required
-    try:
-        salt_hex, expected = _owner_pin_record().split(":", 1)
-        supplied = _owner_pin_hash(data.key.strip(), bytes.fromhex(salt_hex))
-        is_owner_key = hmac.compare_digest(supplied, expected)
-    except HTTPException:
-        if not no_pin:
-            raise
-        is_owner_key = False
-    except Exception:
-        is_owner_key = False
-    if no_pin or is_owner_key:
-        bound_device = _owner_device_record()
-        if bound_device and not hmac.compare_digest(device_digest, bound_device):
-            raise HTTPException(403, "رمز المالك مخصص لجهاز المالك المعتمد فقط")
-        if not bound_device:
-            user_store.set_owner_config("owner_device_hash", device_digest)
-        now = int(time.time())
-        token = __import__("secrets").token_urlsafe(48)
-        recovery_key = __import__("secrets").token_urlsafe(48)
-        recovery_hash = __import__("hashlib").sha256(recovery_key.encode()).hexdigest()
-        user_store.set_owner_config("owner_recovery_hash", recovery_hash)
-        _OWNER_SESSIONS[token] = {"expires": now + 3600, "device_hash": device_digest}
-        return {"ok": True, "role": "owner", "owner_session": token, "owner_recovery_key": recovery_key, "expires_in": 3600}
     try:
         result = user_store.activate_with_key(data.device_key, data.key)
         return {"ok": True, "role": "user", **result}
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+
+
+@app.post("/api/owner/auto-login")
+async def owner_auto_login(data: DeviceSessionRequest):
+    digest = _owner_device_digest(data.device_key)
+    bound = _owner_device_record()
+    if bound and not hmac.compare_digest(digest, bound):
+        raise HTTPException(403, "not owner device")
+    if not bound:
+        if user_store.resolve_token(data.device_key):
+            raise HTTPException(403, "subscriber device")
+        user_store.set_owner_config("owner_device_hash", digest)
+    if not os.getenv("SHIBL_OWNER_DEVICE", "").strip():
+        print("SHIBL_OWNER_DEVICE=" + digest, flush=True)
+    token = __import__("secrets").token_urlsafe(48)
+    _OWNER_SESSIONS[token] = {"expires": int(time.time()) + 86400, "device_hash": digest}
+    return {"ok": True, "role": "owner", "owner_session": token}
 
 
 @app.post("/api/owner/resume")

@@ -372,9 +372,9 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
     <div class="glossy-card w-full max-w-sm rounded-2xl border border-gold-pure/60 p-6 flex flex-col gap-4 text-center">
       <div class="mx-auto w-16 h-16 rounded-2xl border border-gold-pure/60 bg-obsidian-void flex items-center justify-center text-gold-bright"><span class="material-symbols-outlined text-4xl">lock</span></div>
       <h2 class="font-headline text-xl font-bold text-gold-bright">دخول شبل التداول</h2>
-      <p class="text-xs text-lux-muted">أدخل رمز المالك الخاص أو مفتاح الاشتراك لفتح التطبيق.</p>
+      <p class="text-xs text-lux-muted">أدخل مفتاح الاشتراك لفتح التطبيق.</p>
       <input id="ownerEntryServerUrl" type="url" autocomplete="url" placeholder="رابط السيرفر الأساسي — لأول تشغيل فقط" dir="ltr" class="hidden w-full h-10 px-3 rounded-xl bg-obsidian-void border border-gold-pure/30 text-center text-gold-bright font-mono text-xs outline-none">
-      <input id="ownerEntryPin" type="password" autocomplete="current-password" placeholder="رمز المالك أو الاشتراك" dir="ltr" class="w-full h-12 px-4 rounded-xl bg-obsidian-void border border-gold-pure/40 text-center text-gold-bright font-mono tracking-widest outline-none" onkeydown="if(event.key==='Enter')submitOwnerEntry()">
+      <input id="ownerEntryPin" type="password" autocomplete="current-password" placeholder="مفتاح الاشتراك" dir="ltr" class="w-full h-12 px-4 rounded-xl bg-obsidian-void border border-gold-pure/40 text-center text-gold-bright font-mono tracking-widest outline-none" onkeydown="if(event.key==='Enter')submitOwnerEntry()">
       <p id="ownerEntryError" class="hidden text-xs text-loss-red"></p>
       <button id="ownerEntrySubmit" type="button" onclick="submitOwnerEntry()" class="glass-btn glass-btn-gold h-12 rounded-xl font-bold text-sm">دخول إلى شبل</button>
     </div>
@@ -1339,6 +1339,19 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         if (!base && urlInput) urlInput.classList.remove('hidden');
         if (base) {
           try {
+            var own = await fetch(base + '/api/owner/auto-login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_key:ownerDeviceKey()})});
+            if (own.ok) {
+              ownerSession = (await own.json()).owner_session; currentUserToken = '';
+              var sec = byId('privateOwnerSection'); if (sec) sec.classList.remove('hidden');
+              if (byId('ownerLockView')) byId('ownerLockView').classList.add('hidden');
+              var uv = byId('ownerUnlockedView'); if (uv) { uv.classList.remove('hidden'); uv.classList.add('flex'); }
+              if (gate) gate.classList.add('hidden');
+              document.documentElement.classList.remove('owner-gate-pending');
+              window.loadOwnerSubscriptions();
+              return;
+            }
+          } catch (e) {}
+          try {
             var resume = await fetch(base + '/api/access/resume', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_key:ownerDeviceKey()})});
             if (resume.ok) {
               var resumed = await resume.json();
@@ -1362,7 +1375,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           urlEl.classList.add('hidden');
         }
         if (!getShiblApiBase()) { if(err){err.textContent='يلزم ضبط رابط السيرفر أولاً على نسخة التطبيق.';err.classList.remove('hidden');} return; }
-        if (!pin) { if(err){err.textContent='أدخل رمز المالك أو مفتاح الاشتراك';err.classList.remove('hidden');} return; }
+        if (!pin) { if(err){err.textContent='أدخل مفتاح الاشتراك';err.classList.remove('hidden');} return; }
         if(err) err.classList.add('hidden'); if(btn) btn.disabled=true;
         try {
           var base=getShiblApiBase();
