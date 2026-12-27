@@ -9,7 +9,7 @@
   <title>𓃦 شـبـل الـتـداول 𓃦</title>
   <script id="shibl-url-migrate">
 try{var k='shiblOwnerUnifiedConfig_v1',c=JSON.parse(localStorage.getItem(k)||'{}');
-if(/(api-quotex9|shibl-trading)\.onrender\.com/.test(c.apiUrl||'')){c.apiUrl='http://127.0.0.1:8000';localStorage.setItem(k,JSON.stringify(c));}}catch(e){}
+if(c.apiUrl&&c.apiUrl!=='https://api-quotex9.onrender.com'){c.apiUrl='https://api-quotex9.onrender.com';localStorage.setItem(k,JSON.stringify(c));}}catch(e){}
 </script>
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script>
@@ -1267,7 +1267,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         if (window.location.protocol !== 'file:' && window.location.hostname !== 'appassets.androidplatform.net') return window.location.origin;
         // Android package is served from file://; use the public SHIBL Render API by default.
         // This is a public endpoint URL, not a secret or credential.
-        return 'http://127.0.0.1:8000';
+        return 'https://api-quotex9.onrender.com';
       }
       async function subscriberApi(path, options) {
         var token = currentUserToken;
