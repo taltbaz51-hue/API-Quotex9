@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - shibl-v62-final
     paths:
       - 'app/**'
       - 'index.html'
@@ -36,6 +37,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: shibl-trading-debug-apk
+          name: SHIBL-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
