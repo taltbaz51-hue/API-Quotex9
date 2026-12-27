@@ -29,12 +29,15 @@ public class MainActivity extends Activity {
     private WebView quotexView;
     private FrameLayout quotexPanel;
     private boolean quotexLoaded = false;
-    private static final long SYNC_EVERY_MS = 2000;
+    private static final long SYNC_EVERY_MS = 1000;
+    private boolean sawLogin = false;
+    private static final String TICKS_JS = "(function(){if(!/(^|\\.)(quotex\\.com|qxbroker\\.com|market-qx\\.(trade|pro))$/.test(location.hostname))return [];\nif(!window.__shiblTicks){window.__shiblTicks=[];\nvar d=Object.getOwnPropertyDescriptor(MessageEvent.prototype,'data'),seen=new WeakSet(),dec=new TextDecoder();\nfunction take(s){try{var i=s.indexOf('[');if(i<0||i>8)return;var a=JSON.parse(s.slice(i));if(!Array.isArray(a))return;\na.forEach(function(q){if(Array.isArray(q)&&typeof q[0]==='string'&&/^[A-Za-z0-9_\\-]{3,24}$/.test(q[0])&&q[1]>1e9&&typeof q[2]==='number'&&q[2]>0){window.__shiblTicks.push([q[0],q[1],q[2]]);}});\nif(window.__shiblTicks.length>600)window.__shiblTicks.splice(0,window.__shiblTicks.length-600);}catch(e){}}\nObject.defineProperty(MessageEvent.prototype,'data',{configurable:true,enumerable:true,get:function(){var v=d.get.call(this);\nif(this.currentTarget instanceof WebSocket&&!seen.has(this)){seen.add(this);\nif(typeof v==='string')take(v);else if(v instanceof ArrayBuffer)take(dec.decode(v));else if(v instanceof Blob)v.text().then(take);}return v;}});}\nreturn window.__shiblTicks.splice(0);})()";
     private final Runnable quotexSync = new Runnable() {
         @Override
         public void run() {
             if (quotexView == null || shiblView == null) return;
             readQuotexSnapshot(quotexView.getUrl());
+            readTicks();
             quotexView.postDelayed(this, SYNC_EVERY_MS);
         }
     };
@@ -307,6 +310,17 @@ public class MainActivity extends Activity {
                 return false;
             }
             @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                String p = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
+                if (p.contains("sign-in")) sawLogin = true;
+                else if (sawLogin && p.contains("trade")) {
+                    sawLogin = false;
+                    if (quotexFull) closeFull();
+                }
+                startQuotexReadOnlySync();
+                if (quotexView != null) { quotexView.removeCallbacks(quotexSync); quotexView.post(quotexSync); }
+            }
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 publishQuotexPageState(url);
@@ -405,7 +419,10 @@ public class MainActivity extends Activity {
         quotexPanel.addView(candleLine, new FrameLayout.LayoutParams(dp(24), 1));
 
         // Sits on top of the SHIBL page; the page tells us where its platform box is (placeQuotex).
-        root.addView(quotexPanel, new FrameLayout.LayoutParams(1, 1));
+        root.addView(quotexPanel, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        quotexPanel.setVisibility(View.VISIBLE);
+        park();
         quotexPanel.setElevation(20f);
     }
 
@@ -435,12 +452,13 @@ public class MainActivity extends Activity {
         quotexPanel.setLayoutParams(new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         quotexPanel.bringToFront();
+        quotexPanel.setTranslationX(0f);
         quotexPanel.setVisibility(View.VISIBLE);
     }
 
     private void closeFull() {
         quotexFull = false;
-        quotexWanted = onTradePage; // after login keep the live chart in the SHIBL box
+        quotexWanted = true;
         quotexPanel.setPadding(0, 0, 0, 0);
         FrameLayout.LayoutParams view = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
         view.setMargins(0, 0, 0, 0);
@@ -450,7 +468,7 @@ public class MainActivity extends Activity {
         scanBand.setVisibility(View.GONE);
         platformFrame.setVisibility(View.GONE);
         if (scanAnim != null) scanAnim.cancel();
-        quotexPanel.setVisibility(View.INVISIBLE); // the page places it back in its box
+        park();
         placeCandleLine();
         CookieManager.getInstance().flush();
     }
@@ -464,6 +482,18 @@ public class MainActivity extends Activity {
             quotexLoaded = true;
             quotexView.loadUrl(QUOTEX_HOME);
         }
+    }
+
+    private void readTicks() {
+        quotexView.evaluateJavascript(TICKS_JS, value -> {
+            if (shiblView == null || value == null || !value.startsWith("[[")) return;
+            shiblView.evaluateJavascript("if(window.shiblTicks){window.shiblTicks(" + value + ");}", null);
+        });
+    }
+
+    /** Keeps the platform running off screen, so it never covers the SHIBL page. */
+    private void park() {
+        if (quotexPanel != null) quotexPanel.setTranslationX(2f * getResources().getDisplayMetrics().widthPixels);
     }
 
     // Read-only, on-device DOM observation. No cookies, passwords, SSIDs or tokens are accessed.
@@ -525,7 +555,7 @@ public class MainActivity extends Activity {
         }
         quotexWanted = false;
         if (quotexPanel != null) {
-            quotexPanel.setVisibility(View.INVISIBLE);
+            park();
             CookieManager.getInstance().flush();
         }
     }
@@ -541,66 +571,13 @@ public class MainActivity extends Activity {
         shiblView.post(() -> shiblView.evaluateJavascript(js, null));
     }
 
-    /** Places the native Quotex WebView over the visible SHIBL platform area. */
-    private void placeQuotex(double x, double y, double w, double h, boolean visible) {
-        if (quotexPanel == null || root == null || quotexFull) return;
-
-        if (!quotexWanted || !visible || w < 40 || h < 40) {
-            quotexPanel.setVisibility(View.INVISIBLE);
-            return;
-        }
-
-        int rootW = root.getWidth();
-        int rootH = root.getHeight();
-
-        if (rootW <= 0 || rootH <= 0) {
-            quotexPanel.setVisibility(View.INVISIBLE);
-            return;
-        }
-
-        float d = getResources().getDisplayMetrics().density;
-
-        int left = Math.max(0, Math.round((float) x * d));
-        int top = Math.max(0, Math.round((float) y * d));
-        int right = Math.min(rootW, Math.round((float) (x + w) * d));
-        int bottom = Math.min(rootH, Math.round((float) (y + h) * d));
-
-        if (right <= left || bottom <= top) {
-            quotexPanel.setVisibility(View.INVISIBLE);
-            return;
-        }
-
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-            right - left, bottom - top
-        );
-        lp.leftMargin = left;
-        lp.topMargin = top;
-
-        // Embedded mode: let the official Quotex page fill the entire platform box.
-        FrameLayout.LayoutParams web = (FrameLayout.LayoutParams) quotexView.getLayoutParams();
-        web.setMargins(0, 0, 0, 0);
-        quotexView.setLayoutParams(web);
-        topBar.setVisibility(View.GONE);
-        scanLine.setVisibility(View.GONE);
-        scanBand.setVisibility(View.GONE);
-        platformFrame.setVisibility(View.GONE);
-
-        quotexPanel.setPadding(0, 0, 0, 0);
-        quotexPanel.setLayoutParams(lp);
-        quotexPanel.bringToFront();
-        quotexPanel.setVisibility(View.VISIBLE);
-        quotexPanel.post(this::placeCandleLine);
-    }
+    /** The platform is no longer drawn over the page; the page draws its own candles. */
+    private void placeQuotex(double x, double y, double w, double h, boolean visible) { }
 
     @Override
     public void onBackPressed() {
         if (quotexFull) {
             if (quotexView.canGoBack()) quotexView.goBack(); else closeFull();
-            return;
-        }
-
-        if (quotexWanted && quotexView != null && quotexView.canGoBack()) {
-            quotexView.goBack();
             return;
         }
 

@@ -2324,19 +2324,55 @@ setInterval(function(){
 },1000);
 </script>
 <style id="shibl-no-sync">
-#shiblQxLocalSync,#accountSyncBadge{display:none!important}
 div:has(>#srvSyncPill){display:none!important}
 div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
 </style>
 <script id="shibl-live-box">
-/* No server bridge: show the real platform (candles and pairs) inside the chart box. */
-setInterval(function(){
-  var h=window.ShiblHost,b=document.getElementById('inBotPlatformBox'); if(!h||!h.place||!b)return;
-  var hd=document.querySelector('header'),top=Math.max(0,hd?hd.getBoundingClientRect().bottom:0);
-  var r=b.getBoundingClientRect(),g=document.getElementById('ownerEntryGate');
-  var ok=!window.__serverBridge&&(!g||g.classList.contains('hidden'))&&r.width>0&&r.top>=top-2&&r.bottom<=window.innerHeight-70;
-  h.place(r.left,r.top,r.width,r.height,ok);
-},400);
+/* Candles built from the platform's live prices (1 minute). */
+(function(){
+  var data={},cur=null,curAt=0,asked=false,cv,btn;
+  window.shiblTicks=function(list){
+    list.forEach(function(q){
+      var a=data[q[0]]||(data[q[0]]=[]),t=Math.floor(q[1]/60),p=q[2],c=a[a.length-1];
+      if(!c||t>c.t){a.push({t:t,o:p,h:p,l:p,c:p});if(a.length>40)a.shift();}
+      else if(t===c.t){c.h=Math.max(c.h,p);c.l=Math.min(c.l,p);c.c=p;}
+      if(!cur||Date.now()-curAt>5000)cur=q[0];
+      if(q[0]===cur)curAt=Date.now();
+    });
+    draw();
+  };
+  function draw(){
+    if(!cv||!cur)return;
+    var a=data[cur],W=cv.clientWidth,H=cv.clientHeight,r=window.devicePixelRatio||1;if(!W||!H)return;
+    cv.width=W*r;cv.height=H*r;
+    var x=cv.getContext('2d');x.scale(r,r);
+    var hi=Math.max.apply(null,a.map(function(c){return c.h;})),lo=Math.min.apply(null,a.map(function(c){return c.l;}));
+    var span=(hi-lo)||hi*0.0001,step=(W-8)/40;
+    function y(p){return 24+(hi-p)/span*(H-34);}
+    a.forEach(function(c,i){
+      var m=4+i*step+step/2;x.fillStyle=x.strokeStyle=c.c>=c.o?'#22c55e':'#ef4444';
+      x.beginPath();x.moveTo(m,y(c.h));x.lineTo(m,y(c.l));x.stroke();
+      x.fillRect(m-step*0.35,y(Math.max(c.o,c.c)),step*0.7,Math.max(1,Math.abs(y(c.o)-y(c.c))));
+    });
+    x.fillStyle='#e8edf5';x.font='12px sans-serif';x.fillText(cur+'  '+a[a.length-1].c,8,16);
+    btn.style.display='none';
+  }
+  setInterval(function(){
+    var h=window.ShiblHost,b=document.getElementById('inBotPlatformBox'),g=document.getElementById('ownerEntryGate');
+    if(!h||!b||(g&&!g.classList.contains('hidden')))return;
+    if(!asked){asked=true;h.show();}
+    if(!cv||!b.contains(cv)){
+      if(getComputedStyle(b).position==='static')b.style.position='relative';
+      cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;min-height:220px;background:#000;z-index:5';
+      btn=document.createElement('button');btn.type='button';btn.textContent='دخول المنصة';
+      btn.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;padding:10px 18px;border-radius:10px;border:1px solid #c0c8d6;background:#12151c;color:#e8edf5';
+      btn.onclick=function(){h.full();};
+      b.appendChild(cv);b.appendChild(btn);
+    }
+    cv.style.display=window.__serverBridge?'none':'block';
+    if(window.__serverBridge)btn.style.display='none';else if(!cur)btn.style.display='block';
+  },500);
+})();
 </script>
 </body>
 </html>
