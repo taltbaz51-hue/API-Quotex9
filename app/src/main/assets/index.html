@@ -2374,5 +2374,20 @@ div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
   },500);
 })();
 </script>
+<script id="shibl-diag">
+(function(){
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;left:6px;right:6px;bottom:6px;z-index:99999;padding:6px;background:#000;color:#fff;border:1px solid #888;border-radius:8px;font:12px sans-serif;text-align:center;pointer-events:none';
+  d.textContent='v7: جاري فحص السيرفر';document.body.appendChild(d);
+  function check(){
+    fetch('http://127.0.0.1:8000/api/bootstrap?mode=DEMO').then(function(r){return r.json();}).then(function(j){
+      d.textContent='v7: وصل السيرفر، متزامن: '+j.synced+'، الرصيد: '+j.balance;
+      var c=document.getElementById('capitalStat');
+      if(j.synced&&c&&c.textContent.trim()==='$0.00'&&window.connectServer)window.connectServer(true);
+    }).catch(function(e){d.textContent='v7: ما وصل السيرفر: '+e.message;});
+  }
+  setTimeout(check,1500);setInterval(check,10000);
+})();
+</script>
 </body>
 </html>

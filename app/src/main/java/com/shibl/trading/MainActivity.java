@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccessFromFileURLs(false);
         settings.setAllowUniversalAccessFromFileURLs(false);
         // The SHIBL page is a local file and must be able to call the Termux/Render server.
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         shiblView.addJavascriptInterface(new HostBridge(), "ShiblHost");
 
