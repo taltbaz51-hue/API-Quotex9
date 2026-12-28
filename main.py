@@ -640,7 +640,7 @@ _want = {"market": None, "frame": None}
 _open_pairs = {}
 _payouts = {}
 _scan_cursor = {"STANDARD": 0, "OTC": 0}
-_MIN_PAYOUT = 70
+_MIN_PAYOUT = 80
 _busy = {}  # pair -> end of its open trade
 _blocked = {}  # pair -> time until which it stays excluded after the platform failed it
 
@@ -1245,6 +1245,50 @@ async def _in_wick(pair, frame, sig, now):
         return False
 
 
+def _retest(candles, direction):
+    """Break of a level, a return to test it, and a close that still holds it."""
+    if len(candles) < 30:
+        return None, False
+    up = str(direction).upper() == "CALL"
+    sign = 1 if up else -1
+    base, recent = candles[-30:-8], candles[-8:]
+    level = max(c["high"] for c in base) if up else min(c["low"] for c in base)
+    tol = 0.25 * sum(c["high"] - c["low"] for c in candles[-20:]) / 20
+    broke = next((i for i, c in enumerate(recent) if (c["close"] - level) * sign > 0), None)
+    if broke is None:
+        return level, False
+    after = recent[broke + 1:]
+    tested = any(((c["low"] if up else c["high"]) - level) * sign <= tol for c in after)
+    held = all((c["close"] - level) * sign >= -tol for c in after) and (recent[-1]["close"] - level) * sign > 0
+    return level, bool(tested and held)
+
+
+def _trend(candles, direction):
+    """EMA 9/21, RSI 14 and the last closed candle, each judged against the direction."""
+    up = str(direction).upper() == "CALL"
+    closes = [c["close"] for c in candles]
+    def ema(n):
+        value = sum(closes[:n]) / n
+        for price in closes[n:]:
+            value += (price - value) * 2 / (n + 1)
+        return value
+    moves = [b - a for a, b in zip(closes[-15:], closes[-14:])]
+    gain = sum(x for x in moves if x > 0)
+    loss = -sum(x for x in moves if x < 0)
+    rsi = 100 * gain / (gain + loss) if gain + loss else 50
+    last = candles[-1]
+    return [
+        ["EMA 9/21", (ema(9) > ema(21)) == up, "صاعد" if ema(9) > ema(21) else "هابط"],
+        ["RSI 14", 50 <= rsi < 75 if up else 25 < rsi <= 50, str(round(rsi))],
+        ["الشمعة اليابانية", (last["close"] > last["open"]) == up and last["close"] != last["open"],
+         "خضراء" if last["close"] > last["open"] else "حمراء"],
+    ]
+
+
+def _agree(candles, direction):
+    return len(candles) >= 30 and sum(ok for _, ok, _ in _trend(candles, direction)) >= 2
+
+
 @app.get("/api/owner/auto/signal", dependencies=[Depends(require_admin)])
 async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = "", fresh: int = 0):
     """Watch one pair; move to the next after 3 closed candles without a setup."""
@@ -1281,7 +1325,7 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
         return max(ranked, key=lambda r: r[:2]) if ranked else None
 
     # 3 candles without a trade: go where the second engine points
-    if pairs and (_focus.pop("traded", False) or now - _focus.get("since", now) >= 3 * frame):
+    if pairs and (_focus.pop("traded", False) or now - _focus.get("since", now) >= 2 * frame):
         ahead = scout(pair)
         pair = ahead[2] if ahead else pairs[(pairs.index(pair) + 1) % len(pairs)] if pair in pairs else pairs[0]
         _focus.update(pair=pair, since=now)
@@ -1302,7 +1346,7 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
     if not pick:
         ahead = scout(pair)
         current_score = float(sig.get("score", 0) or 0) if sig else 0
-        if ahead and ahead[0] >= 85 and ahead[0] >= current_score + 8:
+        if ahead and ahead[0] >= 75 and ahead[0] >= current_score + 5:
             pair = ahead[2]
             _focus.update(pair=pair, since=now, missed=0)
             sig, age = analyse(pair)
@@ -1335,13 +1379,29 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
             ready = await _in_wick(pair, frame, sig, now)
         if good and live_sig and frame - age >= _MIN_LEFT:
             ready = True  # strong on the live candle: enter now, even mid-candle
-        if ready:
+        if ready and _retest(_bridge_market_cache[(pair, frame)]["candles"], sig.get("bias"))[1] and _agree(_bridge_market_cache[(pair, frame)]["candles"], sig.get("bias")):
             signal = sig
     ahead = scout(_focus["pair"])
-    return {"top": [[r[2], r[0], r[3]] for r in _focus.get("ranked", [])],
+    mark, item = None, _bridge_market_cache.get((_focus["pair"], frame))
+    if item and sig and float(score or 0) >= _MIN_SCORE:
+        level, ok = _retest(item["candles"], sig.get("bias"))
+        if level is not None:
+            mark = {"pair": _focus["pair"], "dir": str(sig.get("bias")).upper(), "level": level, "ok": ok}
+    checks = []
+    if item and sig and len(item["candles"]) >= 30:
+        way = str(sig.get("bias")).upper()
+        value = float(score or 0)
+        payout = _payouts.get(_focus["pair"]) or 0
+        live = forming if _focus["pair"] == pair else None
+        checks = [["Waker", value >= _MIN_SCORE, f"{value:g}%"]] + _trend(item["candles"], way)
+        checks.append(["كسر وإعادة اختبار", _retest(item["candles"], way)[1], ""])
+        checks.append(["الشمعة الحية", bool(live) and (live["close"] - live["open"]) * (1 if way == "CALL" else -1) > 0, ""])
+        checks.append(["ربح الزوج", payout >= _MIN_PAYOUT, f"{payout}%"])
+    stamp = f'{_focus["pair"]}|{item["latest_closed_at"] if item else 0}'
+    return {"checks": checks, "stamp": stamp, "way": str(sig.get("bias")).upper() if sig else "", "mark": mark, "top": [[r[2], r[0], r[3]] for r in _focus.get("ranked", [])],
             "next": {"pair": ahead[2], "score": ahead[0], "payout": ahead[1], "bias": ahead[3]} if ahead else None,
             "signal": signal, "focus": _focus["pair"], "score": score, "bias": sig.get("bias") if sig else None,
-            "missed": min(3, int((now - _focus.get("since", now)) // frame)),
+            "missed": min(2, int((now - _focus.get("since", now)) // frame)),
             "payouts": {p: _payouts.get(p) for p in pairs},
             "names": {p: _names.get(p) for p in pairs},
             "pairs": pairs, "scanned": len(pairs), "error": _feeder["last_error"]}
@@ -1376,6 +1436,17 @@ async def owner_auto_order(order: dict):
             return {"ok": False, "skipped": True}  # pair is closed
         if _busy.get(pair, 0) > time.time():
             return {"ok": False, "skipped": True}  # never two open trades on one pair
+        if float(order.get("score", 0) or 0) < _MIN_SCORE:
+            return {"ok": False, "skipped": True}  # never enter below 70
+        forming = await live_candle(pair, frame)
+        if not forming:
+            return {"ok": False, "skipped": True}  # no live candle, no entry
+        move = forming["close"] - forming["open"]
+        if not (move > 0 if str(order.get("direction", "")).lower() == "call" else move < 0):
+            return {"ok": False, "skipped": True}  # wait until the candle goes our way
+        cached = _bridge_market_cache.get((pair, frame))
+        if not cached or not _retest(cached["candles"], order.get("direction"))[1] or not _agree(cached["candles"], order.get("direction")):
+            return {"ok": False, "skipped": True}  # no break and retest, no entry
         before = (await get_account())["balance"]
         elapsed = (time.time() + await _clock_offset()) % frame
         otc = str(order.get("pair", "")).lower().endswith("_otc")

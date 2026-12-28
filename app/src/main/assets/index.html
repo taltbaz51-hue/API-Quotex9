@@ -969,7 +969,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           c.forEach(function (k, i) {
             var x = i * s + s / 2, body = Math.max(6, Math.floor(s * 0.78));
             var up = k.close >= k.open, top = y(Math.max(k.open,k.close)), bottom = y(Math.min(k.open,k.close));
-            g.fillStyle = g.strokeStyle = up ? '#209e63' : '#e76976'; g.lineWidth = 2;
+            g.fillStyle = g.strokeStyle = up ? '#00e676' : '#ff3b4e'; g.lineWidth = 2;
             g.beginPath(); g.moveTo(x, y(k.high)); g.lineTo(x, y(k.low)); g.stroke();
             g.fillRect(x - body / 2, top, body, Math.max(2, bottom - top));
           });
@@ -978,10 +978,19 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           // support, resistance (last 30 candles) and trend line
           var last = c.slice(-30), res = Math.max.apply(null, last.map(function (k) { return k.high; })), sup = Math.min.apply(null, last.map(function (k) { return k.low; }));
           g.lineWidth = 2; g.font = '20px monospace'; g.setLineDash([10, 8]);
-          [[res, '#e3505f', 'R'], [sup, '#27c079', 'S']].forEach(function (l) { g.strokeStyle = g.fillStyle = l[1]; g.beginPath(); g.moveTo(0, y(l[0])); g.lineTo(W - P, y(l[0])); g.stroke(); g.fillText(l[2], 4, y(l[0]) + (l[2] === 'R' ? 22 : -6)); });
+          [[res, '#e3505f', 'R'], [sup, '#27c079', 'S']].forEach(function (l) { g.strokeStyle = g.fillStyle = l[1]; g.beginPath(); g.moveTo(0, y(l[0])); g.lineTo(W - P, y(l[0])); g.stroke(); void(l[2], 4, y(l[0]) + (l[2] === 'R' ? 22 : -6)); });
           var n = last.length, mx = (n - 1) / 2, my = last.reduce(function (a, k) { return a + k.close; }, 0) / n, num = 0, den = 0;
           last.forEach(function (k, i) { num += (i - mx) * (k.close - my); den += (i - mx) * (i - mx); });
           var m = num / (den || 1); g.setLineDash([]); g.strokeStyle = '#c2c9d6'; g.beginPath(); g.moveTo((c.length - n + 0.5) * s, y(my - m * mx)); g.lineTo(W - P - s / 2, y(my + m * mx)); g.stroke();
+          var mk = qx.mark;
+          if (mk && String(qx.key).indexOf(mk.pair + '|') === 0) {
+            var up2 = mk.dir === 'CALL', col = up2 ? '#27c079' : '#e3505f', ly = Math.max(14, Math.min(H - 14, y(mk.level)));
+            g.strokeStyle = g.fillStyle = col; g.lineWidth = 3; g.setLineDash([3, 6]); g.beginPath(); g.moveTo(0, ly); g.lineTo(W - P, ly); g.stroke(); g.setLineDash([]);
+            g.font = 'bold 22px sans-serif';
+            g.fillText(mk.ok ? (up2 ? 'كسر واختبار ✓ شراء' : 'كسر واختبار ✓ بيع') : (up2 ? 'مراقبة شراء' : 'مراقبة بيع'), 8, ly + (up2 ? -8 : 24));
+            if (mk.ok) { var ax = lastCandleX, ay = up2 ? y(c[c.length - 1].low) + 14 : y(c[c.length - 1].high) - 14, d = up2 ? 1 : -1;
+              g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax - 14, ay + 22 * d); g.lineTo(ax + 14, ay + 22 * d); g.closePath(); g.fill(); }
+          }
           // time left in this candle, next to the live candle
           if (qxOffset !== null) {
             var frame = activeTimeframeMins * 60, left = Math.ceil(frame - qxNow() % frame), text = Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
@@ -1011,7 +1020,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           var payout = Number((qx.payouts || {})[pair] || 0);
           var tone = on ? 'border-silver-bright text-silver-bright font-bold shadow-[0_0_9px_rgba(206,212,222,.28)]' : payout >= 85 ? 'border-profit-green/70 text-profit-green bg-profit-green/5' : 'border-silver-deep/60 text-silver-pure bg-slate-500/5';
           b.className = 'shrink-0 px-2 py-1 rounded-lg border font-mono text-[10px] transition-all duration-300 ' + tone;
-          b.onclick = function () { if (qxTrading) { setText('qxScan', 'جاري تنفيذ صفقة — لا يمكن التنقل الآن'); return; } if (window.ShiblHost && window.ShiblHost.switchPair) { qx.shown = pair; window.ShiblHost.switchPair((qx.names || {})[pair] || pair); } qx.pair = pair; qx.pick = pair; qx.focus = pair; if (!running) plannedPair = pair; qxList(); qxDrawTick(); };
+          b.onclick = function () { if (qxTrading) { setText('qxScan', 'جاري تنفيذ صفقة — لا يمكن التنقل الآن'); return; } if (false) { qx.shown = pair; window.ShiblHost.switchPair((qx.names || {})[pair] || pair); } qx.pair = pair; qx.pick = pair; qx.focus = pair; if (!running) plannedPair = pair; qxList(); qxDrawTick(); };
           w.appendChild(b);
         });
       }
@@ -1044,14 +1053,14 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         var res = await qxCall('/api/owner/auto/signal?market=' + encodeURIComponent(activeMarketFile) + '&frame=' + frame + '&pick=' + encodeURIComponent(qx.pick || '') + '&fresh=' + (window.__qxFresh ? 1 : 0));
         window.__qxFresh = false;
         qx.pick = '';
-        var s = res.signal; qx.pairs = res.pairs || []; qx.payouts = res.payouts || {}; qx.closed = res.closed || []; qx.market = activeMarketFile; qx.names = res.names || {}; if (res.focus && res.focus !== qx.shown && window.ShiblHost && window.ShiblHost.switchPair) { qx.shown = res.focus; window.ShiblHost.switchPair(qx.names[res.focus] || res.focus); } qx.focus = res.focus; renderPairChips(); qxList(); if (qx.focus) qxDrawTick();
-        qxCard('Cur', res.focus ? { pair: res.focus, score: res.score, bias: res.bias, payout: (res.payouts || {})[res.focus] } : null); qxCard('Next', res.next); var n3 = byId('qxCount3'); if (n3) n3.textContent = 'عداد الشموع: ' + Math.min(3, (res.missed || 0) + 1) + ' / 3 ثم يبدّل الزوج'; qx.top = res.top || []; qx.score = res.score; qx.bias = res.bias; shiblRenderAnalysis(qx.candles || []);
+        var s = res.signal; qx.mark = res.mark; qx.checks = res.checks || []; qx.stamp = res.stamp; qx.way = res.way; qx.sig = res.signal; qx.pairs = res.pairs || []; qx.payouts = res.payouts || {}; qx.closed = res.closed || []; qx.market = activeMarketFile; qx.names = res.names || {}; if (res.focus && res.focus !== qx.shown && false) { qx.shown = res.focus; window.ShiblHost.switchPair(qx.names[res.focus] || res.focus); } qx.focus = res.focus; renderPairChips(); qxList(); if (qx.focus) qxDrawTick();
+        qxCard('Cur', res.focus ? { pair: res.focus, score: res.score, bias: res.bias, payout: (res.payouts || {})[res.focus] } : null); qxCard('Next', res.next); var n3 = byId('qxCount3'); if (n3) n3.textContent = 'عداد الشموع: ' + Math.min(2, (res.missed || 0) + 1) + ' / 2 ثم يبدّل الزوج'; qx.top = res.top || []; qx.score = res.score; qx.bias = res.bias; shiblRenderAnalysis(qx.candles || []);
         if (!s) { setText('scannerAnnouncement', res.error ? 'خطأ سحب البيانات: ' + res.error : res.focus ? 'Waker يراقب ' + qxName(res.focus) + (res.score === null || res.score === undefined ? ' • بانتظار شموع الزوج' : ' • ' + (res.bias === 'CALL' ? '🟢 شراء' : '🔴 هبوط') + ' • الدرجة ' + res.score + '%') + '' : 'بانتظار شموع المنصة…'); return; }
         if (!running || qxTrading || qxLast === s.pair + s.candle_ts) return;
         qxTrading = true; qxLast = s.pair + s.candle_ts; applyServerSignal(s);
         try {
           var o = await qxCall('/api/owner/auto/order', { pair: s.pair, direction: plannedDirection, amount: stake, duration: frame, score: Number(s.score || 0), account: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: window.__liveConfirmed === true });
-          if (o.skipped) { qxTrading = false; return; }
+          if (o.skipped) { qxTrading = false; qxLast = ''; return; }
           qxCount += 1; if (window.playEntryTone) window.playEntryTone(); qx.focus = s.pair; qx.trade = { pair: s.pair, name: qxName(s.pair), dir: plannedDirection, start: Date.now(), dur: o.duration, entry: null };
           setText('scannerAnnouncement', 'جاري تنفيذ صفقة — لا يمكن التنقل حتى تنتهي مدتها');
           var d = Number((await qxCall('/api/owner/auto/result', { id: o.id, amount: stake, duration: o.duration })).profit);
@@ -1847,7 +1856,7 @@ header.silver-frame{padding-top:6px;padding-bottom:6px}
       el.style.color = el.style.borderColor = r[2] === 'CALL' ? '#27c079' : '#e3505f';
       el.textContent = ((q.names || {})[r[0]] || r[0]) + ' ' + r[1] + '%'; tags.appendChild(el); spot[r[0]] = [x, y];
     });
-    var logo = layer.lastChild, at = spot[q.focus] || [50, 50]; logo.style.left = at[0] + '%'; logo.style.top = at[1] + '%';
+    var logo = layer.lastChild, at = spot[q.focus] || [50, 50]; logo.style.display = 'none'; logo.style.left = at[0] + '%'; logo.style.top = at[1] + '%';
   }
 })();
 </script>
@@ -2312,7 +2321,7 @@ html body #qxChart{height:290px!important;min-height:290px!important;flex:0 0 29
     if(d.balanceFound&&d.balanceText){
       p.textContent='قراءة محلية من شاشة Quotex: '+d.balanceText+' | نوع الحساب: '+(d.accountType==='LIVE'?'حقيقي':d.accountType==='PRACTICE'?'تجريبي':'غير محدد')+' — تحقق من الرقم داخل المنصة.';
     }else{
-      p.textContent='Quotex مفتوحة، لكن لم أتعرف على خانة الرصيد في هذه الصفحة. الحساب غير متزامن.';
+      p.style.display='none';p.textContent='Quotex مفتوحة، لكن لم أتعرف على خانة الرصيد في هذه الصفحة. الحساب غير متزامن.';
     }
     document.dispatchEvent(new CustomEvent('shibl:quotex-snapshot',{detail:d}));
   };
@@ -2324,7 +2333,7 @@ setInterval(function(){
   var h=window.ShiblHost; if(!h||!h.status)return;
   function t(i){var e=document.getElementById(i);return e?e.textContent.trim():'';}
   var q=window.qxState||{}, pair=q.focus?((q.names||{})[q.focus]||q.focus):'';
-  h.status('الصفقات '+(t('topTradesCount')||'0')+' • رابح '+(t('topWinsText')||'0')+' • خاسر '+(t('topLossesText')||'0')+'\n'+'الصافي '+(t('topNetPrice')||'$0.00')+(pair?' • '+pair:''));
+  var w=q.checks&&q.checks.length?(q.way==='CALL'?'▲ شراء ':'▼ بيع ')+(q.sig?'(إشارة) ':'(انتظار) ')+q.checks.map(function(c){return (c[1]?'✓':'✗')+c[0]+(c[2]?' '+c[2]:'');}).join(' ')+'\n':''; h.status(w+'الصفقات '+(t('topTradesCount')||'0')+' • رابح '+(t('topWinsText')||'0')+' • خاسر '+(t('topLossesText')||'0')+'\n'+'الصافي '+(t('topNetPrice')||'$0.00')+(pair?' • '+pair:''));
 },1000);
 </script>
 <style id="shibl-no-sync">
@@ -2378,19 +2387,105 @@ div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
   },500);
 })();
 </script>
-<script id="shibl-diag">
+<style id="shibl-v9">.qx-mini,#shiblQxLocalSync{display:none!important}</style>
+<style id="shibl-v10">
+#globeLionTracker{transition:none!important;animation:none!important;transform:translate(-50%,-50%)!important;will-change:left,top}
+#shiblLines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:25;opacity:0;transition:opacity .8s}
+#shiblLines.on{opacity:1}
+#shiblLines line{stroke:#2bd184;stroke-width:1.2;stroke-dasharray:260;stroke-dashoffset:260;transition:stroke-dashoffset 1.6s ease}
+#shiblLines.on line{stroke-dashoffset:0}
+#shiblLines text{fill:#e8edf5;font:bold 11px monospace}
+#shiblLines circle{fill:#2bd184}
+</style>
+<script id="shibl-v10-js">
 (function(){
-  var d=document.createElement('div');
-  d.style.cssText='position:fixed;left:6px;right:6px;bottom:6px;z-index:99999;padding:6px;background:#000;color:#fff;border:1px solid #888;border-radius:8px;font:12px sans-serif;text-align:center;pointer-events:none';
-  d.textContent='v7: جاري فحص السيرفر';document.body.appendChild(d);
-  function check(){
-    fetch('http://127.0.0.1:8000/api/bootstrap?mode=DEMO').then(function(r){return r.json();}).then(function(j){
-      d.textContent='v7: وصل السيرفر، متزامن: '+j.synced+'، الرصيد: '+j.balance;
-      var c=document.getElementById('capitalStat');
-      if(j.synced&&c&&c.textContent.trim()==='$0.00'&&window.connectServer)window.connectServer(true);
-    }).catch(function(e){d.textContent='v7: ما وصل السيرفر: '+e.message;});
+  var svg,t=0,prev=0,dots=[];
+  var names=['EMA','RSI','S/R','BREAK','RETEST','CANDLE','PAYOUT','SIGNAL'];
+  function build(st){
+    var NS='http://www.w3.org/2000/svg';svg=document.createElementNS(NS,'svg');svg.id='shiblLines';
+    svg.setAttribute('viewBox','0 0 320 288');svg.setAttribute('preserveAspectRatio','none');
+    names.forEach(function(n,i){
+      var a=i/names.length*2*Math.PI+0.39,x=160+122*Math.cos(a),y=144+100*Math.sin(a);
+      var l=document.createElementNS(NS,'line');[['x1',160],['y1',144],['x2',x],['y2',y]].forEach(function(p){l.setAttribute(p[0],p[1]);});
+      var c=document.createElementNS(NS,'circle');c.setAttribute('r',2.6);dots.push({c:c,x:x,y:y,k:i/names.length});
+      var tx=document.createElementNS(NS,'text');tx.setAttribute('x',x);tx.setAttribute('y',y+(Math.sin(a)<0?-6:15));tx.setAttribute('text-anchor','middle');tx.textContent=n;
+      svg.appendChild(l);svg.appendChild(c);svg.appendChild(tx);
+    });
+    st.appendChild(svg);
   }
-  setTimeout(check,1500);setInterval(check,10000);
+  function frame(now){
+    requestAnimationFrame(frame);
+    var st=document.getElementById('globeStage'),lion=document.getElementById('globeLionTracker'),pw=document.getElementById('power');
+    if(!st||!lion)return;
+    if(!svg)build(st);
+    var run=!!(pw&&pw.classList.contains('bot-running-ring'));
+    var dt=Math.min(50,now-(prev||now));prev=now;t+=dt/1000*(run?0.45:0.22);
+    svg.classList.toggle('on',run);
+    lion.style.setProperty('left',(50+30*Math.cos(t))+'%','important');
+    lion.style.setProperty('top',(50+20*Math.sin(t*1.4))+'%','important');
+    if(run)dots.forEach(function(d){var k=(t*0.8+d.k)%1;d.c.setAttribute('cx',160+(d.x-160)*k);d.c.setAttribute('cy',144+(d.y-144)*k);});
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+<style id="shibl-v11">
+#shiblAnalysisRail{display:none!important}
+#candleLionImg{filter:grayscale(1) brightness(1.2) contrast(1.15)}
+#shiblFx,#shiblChecks{position:absolute;pointer-events:none}
+#shiblFx{z-index:6}
+#shiblChecks{z-index:7;direction:rtl;font:bold 10px sans-serif;display:flex;flex-direction:column;gap:2px;max-width:55%}
+#shiblChecks div{background:rgba(5,7,10,.78);border:1px solid #aab2c0;border-radius:6px;padding:1px 6px;color:#e8edf5;opacity:0;animation:shiblIn .45s ease forwards;white-space:nowrap}
+#shiblChecks .ok{border-color:#00e676;color:#00e676}
+#shiblChecks .no{border-color:#ff3b4e;color:#ff8a94}
+#shiblChecks .go{font-size:13px;background:#000}
+@keyframes shiblIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+</style>
+<script id="shibl-v11-js">
+(function(){
+  var fx,list,shown='';
+  function row(text,cls,i){var d=document.createElement('div');d.className=cls;d.textContent=text;d.style.animationDelay=(i*0.3)+'s';list.appendChild(d);}
+  function panel(){
+    var q=window.qxState||{},c=q.checks||[];
+    var key=q.stamp+'|'+c.map(function(x){return x[1]?1:0;}).join('')+'|'+!!q.sig;
+    if(key!==shown){shown=key;list.textContent='';
+      c.forEach(function(x,i){row((x[1]?'✓ ':'✗ ')+x[0]+(x[2]?' • '+x[2]:''),x[1]?'ok':'no',i);});
+      if(q.sig)row(q.way==='CALL'?'▲ إشارة شراء':'▼ إشارة بيع',(q.way==='CALL'?'ok':'no')+' go',c.length);
+      return;}
+    var v=list.children;for(var i=0;i<c.length&&i<v.length;i++){var t=(c[i][1]?'✓ ':'✗ ')+c[i][0]+(c[i][2]?' • '+c[i][2]:'');if(v[i].textContent!==t)v[i].textContent=t;}
+  }
+  function vein(g,w,h,time){
+    var r=6,W=w-2*r,H=h-2*r,len=2*(W+H);
+    function at(d){d=(d%len+len)%len;
+      if(d<W)return [r+d,r,0,1];d-=W;if(d<H)return [r+W,r+d,-1,0];d-=H;
+      if(d<W)return [r+W-d,r+H,0,-1];d-=W;return [r,r+H-d,1,0];}
+    var n=Math.round(len/3),wave=len/Math.round(len/34);
+    [0,Math.PI].forEach(function(shift,k){
+      for(var i=0;i<n;i++){
+        var a=i*len/n,b=(i+1)*len/n,p=at(a),q=at(b);
+        var o1=4*Math.sin(a/wave*2*Math.PI+shift-time*3),o2=4*Math.sin(b/wave*2*Math.PI+shift-time*3);
+        var f=(Math.sin(a/len*Math.PI*8-time*2)+1)/2;
+        g.strokeStyle=k===0?'rgb('+Math.round(214+f*18)+','+Math.round(175+f*62)+','+Math.round(55+f*190)+')'
+                           :(Math.floor((a/len*8-time*0.8)%2+2)%2?'#00e676':'#ff3b4e');
+        g.lineWidth=3;g.beginPath();g.moveTo(p[0]+p[2]*o1,p[1]+p[3]*o1);g.lineTo(q[0]+q[2]*o2,q[1]+q[3]*o2);g.stroke();
+      }
+    });
+  }
+  function frame(now){
+    requestAnimationFrame(frame);
+    var cv=document.getElementById('qxChart');if(!cv||document.hidden)return;
+    var box=cv.parentElement;
+    if(!fx){fx=document.createElement('canvas');fx.id='shiblFx';list=document.createElement('div');list.id='shiblChecks';
+      if(getComputedStyle(box).position==='static')box.style.position='relative';
+      box.appendChild(fx);box.appendChild(list);}
+    var w=cv.offsetWidth,h=cv.offsetHeight,r=window.devicePixelRatio||1;
+    fx.style.display=list.style.display=w?'':'none';if(!w)return;
+    [fx].forEach(function(e){e.style.left=(cv.offsetLeft-5)+'px';e.style.top=(cv.offsetTop-5)+'px';e.style.width=(w+10)+'px';e.style.height=(h+10)+'px';});
+    list.style.left=(cv.offsetLeft+8)+'px';list.style.top=(cv.offsetTop+8)+'px';
+    if(fx.width!==Math.round((w+10)*r)||fx.height!==Math.round((h+10)*r)){fx.width=Math.round((w+10)*r);fx.height=Math.round((h+10)*r);}
+    var g=fx.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w+10,h+10);
+    vein(g,w+10,h+10,now/1000);panel();
+  }
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
