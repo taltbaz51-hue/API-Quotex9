@@ -519,12 +519,20 @@ public class MainActivity extends Activity {
         quotexView.postDelayed(quotexSync, SYNC_EVERY_MS);
     }
 
+    private long lastDiag = 0;
+    private void shiblDiag(String msg) {
+        long now = System.currentTimeMillis();
+        if (now - lastDiag < 6000) return;
+        lastDiag = now;
+        android.widget.Toast.makeText(this, "SHIBL: " + msg, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private void readQuotexSnapshot(String url) {
         if (quotexView == null || shiblView == null || url == null) return;
         Uri u = Uri.parse(url);
         String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
         boolean trusted = isQuotexHost(h);
-        if (!trusted) return;
+        if (!trusted) { shiblDiag("عنوان غير معروف: " + h); return; }
         String js = "(function(){try{" +
             "var host=location.hostname.toLowerCase();" +
             "if(!/(^|\\.)(quotex\\.com|qxbroker\\.com|market-qx\\.(trade|pro))$/.test(host))return null;" +
@@ -540,7 +548,7 @@ public class MainActivity extends Activity {
             "return {host:host,accountType:mode,balanceText:bal,readAt:Date.now(),balanceFound:!!bal,chart:chart,trading:/trade/.test(p)};" +
             "}catch(e){return null;}})();";
         quotexView.evaluateJavascript(js, value -> {
-            if (value == null || "null".equals(value) || shiblView == null) return;
+            if (value == null || "null".equals(value) || shiblView == null) { shiblDiag(h + " القراءة فارغة"); return; }
             try {
                 Object parsed = new org.json.JSONTokener(value).nextValue();
                 if (parsed instanceof String) parsed = new org.json.JSONTokener((String) parsed).nextValue();
@@ -557,6 +565,7 @@ public class MainActivity extends Activity {
                         chartH = (float) Math.min(1 - chartY, c.optDouble("h", 0.55));
                     }
                     placeCandleLine();
+                shiblDiag(h + u.getPath() + " | رصيد: " + (data.optBoolean("balanceFound") ? "نعم" : "لا") + " | نوع: " + data.optString("accountType"));
                 String payload = data.toString();
                 String call = "if(window.onShiblQuotexSnapshot){window.onShiblQuotexSnapshot(" + org.json.JSONObject.quote(payload) + ");}";
                 shiblView.post(() -> { if (shiblView != null) shiblView.evaluateJavascript(call, null); });
