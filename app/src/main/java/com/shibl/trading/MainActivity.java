@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
             "if(box){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(box,T);box.dispatchEvent(new Event('input',{bubbles:true}));}\n" +
             "setTimeout(function(){\n" +
             "var want=T+(OTC?' (OTC)':'');\n" +
-            "var row=all().filter(function(e){var t=norm(e);return (t===want||t.indexOf(want+' ')===0)&&(OTC||t.indexOf('(OTC)')<0)&&e!==open;})[0];\n" +
+            "var row=all().filter(function(e){var t=norm(e);return (t.indexOf(want)===0&&/otc/i.test(t)===/otc/i.test(want))&&(OTC||t.indexOf('(OTC)')<0)&&e!==open;})[0];\n" +
             "if(row){row.click();window.__shiblPair='ok';}else{window.__shiblPair='fail';}\n" +
             "},900);},700);})();\n")
             .replace("__T__", org.json.JSONObject.quote(base)).replace("__O__", String.valueOf(otc));
@@ -147,8 +147,7 @@ public class MainActivity extends Activity {
             quotexView.evaluateJavascript("window.__shiblPair", value -> {
                 if ("\"ok\"".equals(value)) return;
                 if (attempt < 4) trySwitch(pairName, attempt + 1);
-                else Toast.makeText(MainActivity.this, "تعذر تبديل الزوج في المنصة: " + pairName, Toast.LENGTH_SHORT).show();
-            });
+                            });
         }, 2500);
     }
 
@@ -160,6 +159,9 @@ public class MainActivity extends Activity {
         public void status(String text) {
             runOnUiThread(() -> { if (statusBar != null && text != null && text.length() < 300) statusBar.setText(text); });
         }
+
+        @JavascriptInterface
+        public void checks(final String json) { runOnUiThread(() -> showChecks(json)); }
 
         @JavascriptInterface
         public void full() { runOnUiThread(() -> openFull()); }
@@ -336,7 +338,7 @@ public class MainActivity extends Activity {
         topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         topBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        topBar.setBackgroundColor(0xFF05060A);
+        topBar.setBackground(pill(0xFF0B0803, 0xFFFFD45A, 14));
         topBar.setPadding(dp(6), 0, dp(6), 0);
         topBar.setVisibility(View.GONE);
 
@@ -360,12 +362,12 @@ public class MainActivity extends Activity {
         topBar.addView(backButton, new android.widget.LinearLayout.LayoutParams(dp(68), dp(34)));
 
         statusBar = new android.widget.TextView(this);
-        statusBar.setTextColor(0xFFDDE7F7);
+        statusBar.setTextColor(0xFFFFD45A);
         statusBar.setTextSize(11);
-        statusBar.setMaxLines(2);
+        statusBar.setMaxLines(3);
         statusBar.setGravity(android.view.Gravity.CENTER);
         statusBar.setTextDirection(View.TEXT_DIRECTION_RTL);
-        statusBar.setText("شبل التداول");
+        statusBar.setText("SHIBL TRADING");
         topBar.addView(statusBar, new android.widget.LinearLayout.LayoutParams(0, dp(46), 1f));
 
         android.widget.ImageView logo = new android.widget.ImageView(this);
@@ -401,7 +403,11 @@ public class MainActivity extends Activity {
         edge.setColor(Color.TRANSPARENT);
         edge.setStroke(dp(1), 0xFF8E99AD);
         platformFrame = new View(this);
-        platformFrame.setBackground(edge);
+        android.graphics.drawable.GradientDrawable glow = pill(0, 0x55FFC83D, 16);
+        glow.setStroke(dp(7), 0x55FFC83D);
+        android.graphics.drawable.GradientDrawable gold = pill(0, 0xFFFFD45A, 16);
+        platformFrame.setBackground(new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[] {glow, gold}));
         platformFrame.setVisibility(View.GONE);
         FrameLayout.LayoutParams edgeAt = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
@@ -454,6 +460,16 @@ public class MainActivity extends Activity {
         quotexPanel.bringToFront();
         quotexPanel.setTranslationX(0f);
         quotexPanel.setVisibility(View.VISIBLE);
+        if (veinView == null) {
+            veinView = new VeinView(this);
+            veinView.setElevation(40f * getResources().getDisplayMetrics().density);
+            veinView.setOutlineProvider(null);
+            FrameLayout.LayoutParams around = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+            around.setMargins(0, dp(70), 0, dp(20)); // hug the platform window
+            quotexPanel.addView(veinView, around);
+        }
+        veinView.setVisibility(View.GONE);
     }
 
     private void closeFull() {
@@ -574,6 +590,103 @@ public class MainActivity extends Activity {
 
     /** The platform is no longer drawn over the page; the page draws its own candles. */
     private void placeQuotex(double x, double y, double w, double h, boolean visible) { }
+
+    private View veinView;
+    private android.widget.LinearLayout checkList;
+
+    private android.graphics.drawable.GradientDrawable pill(int fill, int line, float radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(fill);
+        d.setStroke(dp(2), line);
+        d.setCornerRadius(dp(1) * radius);
+        return d;
+    }
+
+    private void showChecks(String json) {
+        if (quotexPanel == null || json == null || json.length() > 3000) return;
+        if (checkList == null) {
+            checkList = new android.widget.LinearLayout(this);
+            checkList.setOrientation(android.widget.LinearLayout.VERTICAL);
+            checkList.setElevation(dp(45));
+            checkList.setOutlineProvider(null);
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP | android.view.Gravity.RIGHT);
+            at.setMargins(0, dp(130), dp(12), 0);
+            quotexPanel.addView(checkList, at);
+        }
+        checkList.removeAllViews();
+        try {
+            org.json.JSONArray rows = new org.json.JSONArray(json);
+            for (int i = 0; i < rows.length() && i < 14; i++) {
+                org.json.JSONArray row = rows.getJSONArray(i);
+                boolean ok = row.getBoolean(1);
+                android.widget.TextView t = new android.widget.TextView(this);
+                t.setText((ok ? "✓ " : "✗ ") + row.getString(0) + " " + row.optString(2));
+                t.setTextSize(10);
+                t.setTextColor(0xFFFFFFFF);
+                t.setTextDirection(View.TEXT_DIRECTION_RTL);
+                t.setGravity(android.view.Gravity.CENTER);
+                t.setPadding(dp(10), dp(3), dp(10), dp(3));
+                t.setBackground(pill(ok ? 0xE60B6B3E : 0xE68F1D2B, 0xFFE8B93C, 14));
+                android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(dp(128),
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.setMargins(0, 0, 0, dp(3));
+                checkList.addView(t, lp);
+            }
+        } catch (org.json.JSONException ignored) {
+            checkList.removeAllViews();
+        }
+    }
+
+    /** Two softly twisted moving lines around the edge; touches pass through. */
+    private static final class VeinView extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        VeinView(android.content.Context context) {
+            super(context);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        }
+
+        private float[] at(float d, float left, float w, float h) {
+            if (d < w) return new float[] {left + d, left, 0, 1};
+            d -= w;
+            if (d < h) return new float[] {left + w, left + d, -1, 0};
+            d -= h;
+            if (d < w) return new float[] {left + w - d, left + h, 0, -1};
+            d -= w;
+            return new float[] {left, left + h - d, 1, 0};
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas canvas) {
+            float dp = getResources().getDisplayMetrics().density;
+            float inset = 6 * dp, w = getWidth() - 2 * inset, h = getHeight() - 2 * inset;
+            if (w <= 0 || h <= 0) return;
+            float len = 2 * (w + h);
+            float time = (android.os.SystemClock.uptimeMillis() % 3600000L) / 1000f;
+            int n = (int) (len / (5 * dp));
+            float wave = len / Math.max(1, Math.round(len / (60 * dp)));
+            paint.setStrokeWidth(2.4f * dp);
+            for (int k = 0; k < 2; k++) {
+                for (int i = 0; i < n; i++) {
+                    float a = i * len / n, b = (i + 1) * len / n;
+                    float[] p = at(a, inset, w, h), q = at(Math.min(b, len - 0.01f), inset, w, h);
+                    float o1 = (float) (3 * dp * Math.sin(a / wave * 2 * Math.PI + k * Math.PI - time * 3));
+                    float o2 = (float) (3 * dp * Math.sin(b / wave * 2 * Math.PI + k * Math.PI - time * 3));
+                    if (k == 0) {
+                        float f = (float) ((Math.sin(a / len * Math.PI * 8 - time * 2) + 1) / 2);
+                        paint.setColor(android.graphics.Color.rgb((int) (214 + f * 18), (int) (175 + f * 62), (int) (55 + f * 190)));
+                    } else {
+                        boolean green = ((int) Math.floor(a / len * 8 - time * 0.8f) & 1) == 1;
+                        paint.setColor(green ? 0xFF00E676 : 0xFFFF3B4E);
+                    }
+                    canvas.drawLine(p[0] + p[2] * o1, p[1] + p[3] * o1, q[0] + q[2] * o2, q[1] + q[3] * o2, paint);
+                }
+            }
+            postInvalidateOnAnimation();
+        }
+    }
 
     @Override
     public void onBackPressed() {

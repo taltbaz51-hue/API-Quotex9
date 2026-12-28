@@ -987,7 +987,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
             var up2 = mk.dir === 'CALL', col = up2 ? '#27c079' : '#e3505f', ly = Math.max(14, Math.min(H - 14, y(mk.level)));
             g.strokeStyle = g.fillStyle = col; g.lineWidth = 3; g.setLineDash([3, 6]); g.beginPath(); g.moveTo(0, ly); g.lineTo(W - P, ly); g.stroke(); g.setLineDash([]);
             g.font = 'bold 22px sans-serif';
-            g.fillText(mk.ok ? (up2 ? 'كسر واختبار ✓ شراء' : 'كسر واختبار ✓ بيع') : (up2 ? 'مراقبة شراء' : 'مراقبة بيع'), 8, ly + (up2 ? -8 : 24));
+            g.fillText(up2 ? '● منطقة شراء' : '● منطقة بيع', 8, ly + (up2 ? -8 : 24));
             if (mk.ok) { var ax = lastCandleX, ay = up2 ? y(c[c.length - 1].low) + 14 : y(c[c.length - 1].high) - 14, d = up2 ? 1 : -1;
               g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax - 14, ay + 22 * d); g.lineTo(ax + 14, ay + 22 * d); g.closePath(); g.fill(); }
           }
@@ -1020,7 +1020,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           var payout = Number((qx.payouts || {})[pair] || 0);
           var tone = on ? 'border-silver-bright text-silver-bright font-bold shadow-[0_0_9px_rgba(206,212,222,.28)]' : payout >= 85 ? 'border-profit-green/70 text-profit-green bg-profit-green/5' : 'border-silver-deep/60 text-silver-pure bg-slate-500/5';
           b.className = 'shrink-0 px-2 py-1 rounded-lg border font-mono text-[10px] transition-all duration-300 ' + tone;
-          b.onclick = function () { if (qxTrading) { setText('qxScan', 'جاري تنفيذ صفقة — لا يمكن التنقل الآن'); return; } if (false) { qx.shown = pair; window.ShiblHost.switchPair((qx.names || {})[pair] || pair); } qx.pair = pair; qx.pick = pair; qx.focus = pair; if (!running) plannedPair = pair; qxList(); qxDrawTick(); };
+          b.onclick = function () { if (qxTrading) { setText('qxScan', 'جاري تنفيذ صفقة — لا يمكن التنقل الآن'); return; } if (window.ShiblHost && window.ShiblHost.switchPair) { qx.shown = pair; window.ShiblHost.switchPair((qx.names || {})[pair] || pair); } qx.pair = pair; qx.pick = pair; qx.focus = pair; if (!running) plannedPair = pair; qxList(); qxDrawTick(); };
           w.appendChild(b);
         });
       }
@@ -1053,8 +1053,8 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         var res = await qxCall('/api/owner/auto/signal?market=' + encodeURIComponent(activeMarketFile) + '&frame=' + frame + '&pick=' + encodeURIComponent(qx.pick || '') + '&fresh=' + (window.__qxFresh ? 1 : 0));
         window.__qxFresh = false;
         qx.pick = '';
-        var s = res.signal; qx.mark = res.mark; qx.checks = res.checks || []; qx.stamp = res.stamp; qx.way = res.way; qx.sig = res.signal; qx.pairs = res.pairs || []; qx.payouts = res.payouts || {}; qx.closed = res.closed || []; qx.market = activeMarketFile; qx.names = res.names || {}; if (res.focus && res.focus !== qx.shown && false) { qx.shown = res.focus; window.ShiblHost.switchPair(qx.names[res.focus] || res.focus); } qx.focus = res.focus; renderPairChips(); qxList(); if (qx.focus) qxDrawTick();
-        qxCard('Cur', res.focus ? { pair: res.focus, score: res.score, bias: res.bias, payout: (res.payouts || {})[res.focus] } : null); qxCard('Next', res.next); var n3 = byId('qxCount3'); if (n3) n3.textContent = 'عداد الشموع: ' + Math.min(2, (res.missed || 0) + 1) + ' / 2 ثم يبدّل الزوج'; qx.top = res.top || []; qx.score = res.score; qx.bias = res.bias; shiblRenderAnalysis(qx.candles || []);
+        var s = res.signal; qx.mark = res.mark; qx.checks = res.checks || []; qx.stamp = res.stamp; qx.way = res.way; qx.sig = res.signal; qx.pairs = res.pairs || []; qx.payouts = res.payouts || {}; qx.closed = res.closed || []; qx.market = activeMarketFile; qx.names = res.names || {}; if (res.focus && res.focus !== qx.shown && window.ShiblHost && window.ShiblHost.switchPair) { qx.shown = res.focus; window.ShiblHost.switchPair(qx.names[res.focus] || res.focus); } qx.focus = res.focus; renderPairChips(); qxList(); if (qx.focus) qxDrawTick();
+        qxCard('Cur', res.focus ? { pair: res.focus, score: res.score, bias: res.bias, payout: (res.payouts || {})[res.focus] } : null); qxCard('Next', res.next); var n3 = byId('qxCount3'); if (n3) n3.textContent = 'عداد الشموع: ' + Math.min(1, (res.missed || 0) + 1) + ' / 1 ثم يبدّل الزوج'; qx.top = res.top || []; qx.score = res.score; qx.bias = res.bias; shiblRenderAnalysis(qx.candles || []);
         if (!s) { setText('scannerAnnouncement', res.error ? 'خطأ سحب البيانات: ' + res.error : res.focus ? 'Waker يراقب ' + qxName(res.focus) + (res.score === null || res.score === undefined ? ' • بانتظار شموع الزوج' : ' • ' + (res.bias === 'CALL' ? '🟢 شراء' : '🔴 هبوط') + ' • الدرجة ' + res.score + '%') + '' : 'بانتظار شموع المنصة…'); return; }
         if (!running || qxTrading || qxLast === s.pair + s.candle_ts) return;
         qxTrading = true; qxLast = s.pair + s.candle_ts; applyServerSignal(s);
@@ -2333,7 +2333,7 @@ setInterval(function(){
   var h=window.ShiblHost; if(!h||!h.status)return;
   function t(i){var e=document.getElementById(i);return e?e.textContent.trim():'';}
   var q=window.qxState||{}, pair=q.focus?((q.names||{})[q.focus]||q.focus):'';
-  var w=q.checks&&q.checks.length?(q.way==='CALL'?'▲ شراء ':'▼ بيع ')+(q.sig?'(إشارة) ':'(انتظار) ')+q.checks.map(function(c){return (c[1]?'✓':'✗')+c[0]+(c[2]?' '+c[2]:'');}).join(' ')+'\n':''; h.status(w+'الصفقات '+(t('topTradesCount')||'0')+' • رابح '+(t('topWinsText')||'0')+' • خاسر '+(t('topLossesText')||'0')+'\n'+'الصافي '+(t('topNetPrice')||'$0.00')+(pair?' • '+pair:''));
+  var w=q.checks&&q.checks.length?(q.way==='CALL'?'▲ شراء ':'▼ بيع ')+(q.sig?'(إشارة) ':'(انتظار) ')+q.checks.map(function(c){return (c[1]?'✓':'✗')+c[0]+(c[2]?' '+c[2]:'');}).join(' ')+'\n':''; h.status('SHIBL TRADING\n'+(q.way?(q.way==='CALL'?'▲ شراء':'▼ بيع')+' • ':'')+'الصفقات '+(t('topTradesCount')||'0')+' • رابح '+(t('topWinsText')||'0')+' • خاسر '+(t('topLossesText')||'0')+'\n'+'الصافي '+(t('topNetPrice')||'$0.00')+(pair?' • '+pair:''));
 },1000);
 </script>
 <style id="shibl-no-sync">
@@ -2448,7 +2448,7 @@ div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
     var q=window.qxState||{},c=q.checks||[];
     var key=q.stamp+'|'+c.map(function(x){return x[1]?1:0;}).join('')+'|'+!!q.sig;
     if(key!==shown){shown=key;list.textContent='';
-      c.forEach(function(x,i){row((x[1]?'✓ ':'✗ ')+x[0]+(x[2]?' • '+x[2]:''),x[1]?'ok':'no',i);});
+      if(window.ShiblHost&&window.ShiblHost.checks)window.ShiblHost.checks(JSON.stringify(c));c.forEach(function(x,i){row((x[1]?'✓ ':'✗ ')+x[0]+(x[2]?' • '+x[2]:''),x[1]?'ok':'no',i);});
       if(q.sig)row(q.way==='CALL'?'▲ إشارة شراء':'▼ إشارة بيع',(q.way==='CALL'?'ok':'no')+' go',c.length);
       return;}
     var v=list.children;for(var i=0;i<c.length&&i<v.length;i++){var t=(c[i][1]?'✓ ':'✗ ')+c[i][0]+(c[i][2]?' • '+c[i][2]:'');if(v[i].textContent!==t)v[i].textContent=t;}
@@ -2458,15 +2458,15 @@ div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
     function at(d){d=(d%len+len)%len;
       if(d<W)return [r+d,r,0,1];d-=W;if(d<H)return [r+W,r+d,-1,0];d-=H;
       if(d<W)return [r+W-d,r+H,0,-1];d-=W;return [r,r+H-d,1,0];}
-    var n=Math.round(len/3),wave=len/Math.round(len/34);
+    var n=Math.round(len/2),wave=len/Math.round(len/56);g.lineCap="round";
     [0,Math.PI].forEach(function(shift,k){
       for(var i=0;i<n;i++){
         var a=i*len/n,b=(i+1)*len/n,p=at(a),q=at(b);
-        var o1=4*Math.sin(a/wave*2*Math.PI+shift-time*3),o2=4*Math.sin(b/wave*2*Math.PI+shift-time*3);
+        var o1=3*Math.sin(a/wave*2*Math.PI+shift-time*3),o2=3*Math.sin(b/wave*2*Math.PI+shift-time*3);
         var f=(Math.sin(a/len*Math.PI*8-time*2)+1)/2;
         g.strokeStyle=k===0?'rgb('+Math.round(214+f*18)+','+Math.round(175+f*62)+','+Math.round(55+f*190)+')'
                            :(Math.floor((a/len*8-time*0.8)%2+2)%2?'#00e676':'#ff3b4e');
-        g.lineWidth=3;g.beginPath();g.moveTo(p[0]+p[2]*o1,p[1]+p[3]*o1);g.lineTo(q[0]+q[2]*o2,q[1]+q[3]*o2);g.stroke();
+        g.lineWidth=2.4;g.beginPath();g.moveTo(p[0]+p[2]*o1,p[1]+p[3]*o1);g.lineTo(q[0]+q[2]*o2,q[1]+q[3]*o2);g.stroke();
       }
     });
   }
@@ -2483,10 +2483,18 @@ div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
     list.style.left=(cv.offsetLeft+8)+'px';list.style.top=(cv.offsetTop+8)+'px';
     if(fx.width!==Math.round((w+10)*r)||fx.height!==Math.round((h+10)*r)){fx.width=Math.round((w+10)*r);fx.height=Math.round((h+10)*r);}
     var g=fx.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w+10,h+10);
-    vein(g,w+10,h+10,now/1000);panel();
+    panel();
   }
   requestAnimationFrame(frame);
 })();
 </script>
+<style id="shibl-v12">
+#shiblChecks{gap:4px}
+#shiblChecks div{border-radius:999px;font-size:11px;padding:4px 14px;text-align:center;border:1px solid rgba(255,255,255,.55);box-shadow:0 2px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.35)}
+#shiblChecks .ok{background:linear-gradient(#2bf59a,#0b8f52);color:#02140a}
+#shiblChecks .no{background:linear-gradient(#ff6b78,#a81d2c);color:#fff}
+#shiblChecks .go{font-size:13px;padding:6px 16px}
+</style>
+<style id="shibl-v13">#qxChart{border:2px solid #ffd45a!important;border-radius:14px;box-shadow:0 0 10px #ffc83d,0 0 22px rgba(255,200,61,.45)}</style>
 </body>
 </html>
