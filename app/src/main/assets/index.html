@@ -2565,5 +2565,23 @@ var s=$('privateOwnerSection');if(v===saved&&s){s.classList.toggle('hidden');go(
 var y0=null;addEventListener('touchstart',function(e){y0=scrollY<=0?e.touches[0].clientY:null},{passive:true});
 addEventListener('touchend',function(e){if(y0!==null&&scrollY<=0&&e.changedTouches[0].clientY-y0>220)location.reload()},{passive:true});
 })();</script>
+<style id="shiblLayout21">#globeLionTracker,#chart,#shiblFlow{display:none!important}
+#accountCard,#shiblMeters{border:1.5px solid #d4af37!important;border-radius:18px;box-shadow:0 0 10px #d4af3755}
+#shiblMeters{padding:10px}
+#tradingPlatformSection #globeStage{height:130px!important;margin:4px 8px;flex:none;border:0!important;background:transparent!important;box-shadow:none!important;border-top:1px solid #d4af37!important;border-bottom:1px solid #d4af37!important;border-radius:0!important}
+#globeStage>div{display:none!important}</style>
+<script>(function(){
+var main=document.querySelector('#shiblAppRoot main'),acc=document.getElementById('accountCard'),plat=document.getElementById('tradingPlatformSection');
+if(!main||!acc||!plat)return;
+function find(t){return [].filter.call(document.querySelectorAll('#shiblAppRoot section'),function(s){var h=s.querySelector('h2,h3');return h&&h.textContent.indexOf(t)>=0})[0]}
+var meters=find('العدادات الحية'),control=find('التحكم بالتشغيل'),st=document.getElementById('strategies'),risk=document.getElementById('settings');
+if(meters)meters.id='shiblMeters';
+var last=null;[acc,meters,plat,st,risk,control].forEach(function(n){if(!n)return;main.insertBefore(n,last?last.nextSibling:main.firstChild);last=n});
+var live=document.getElementById('shiblLive');if(live&&!live.children.length)live.remove();
+var globe=document.getElementById('globeStage'),banner=document.getElementById('preTradeBanner');
+if(globe&&banner){banner.parentNode.insertBefore(globe,banner);setTimeout(function(){dispatchEvent(new Event('resize'))},300)}
+var b=document.querySelector('#shiblDock button');if(b&&control)b.onclick=function(){control.scrollIntoView({behavior:'smooth'})};
+var s=document.querySelectorAll('#shiblDock button')[2];if(s&&meters)s.onclick=function(){meters.scrollIntoView({behavior:'smooth'})};
+})();</script>
 </body>
 </html>
