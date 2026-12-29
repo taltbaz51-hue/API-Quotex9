@@ -2529,5 +2529,41 @@ return res;});};
 if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){if(d.focus&&d.focus!==cur){cur=d.focus;try{window.ShiblHost.switchPair((d.names||{})[cur]||cur)}catch(e){}}}).catch(function(){});
 return r;});};})();</script>
 <style>#shiblTestLion{display:none}</style>
+<style>#mainNavDock,#shiblTestLion{display:none!important}
+#shiblAppRoot{padding-bottom:70px}
+#shiblDock{position:fixed;left:0;right:0;bottom:0;z-index:9000;display:flex;gap:6px;padding:8px;background:#07090d;border-top:1px solid #c0c8d6}
+#shiblDock button{flex:1;font-size:12px;padding:9px 2px;border-radius:10px;border:1px solid #fff;background:linear-gradient(#f4f6fa,#aab4c6);color:#111;font-weight:700}
+#shiblLive{border:1.5px solid #c0c8d6;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:8px}
+#tradingPlatformSection{position:relative}
+#qxCount3{position:absolute;left:8px;top:44px;z-index:20;font-size:9px!important;padding:2px 7px!important;margin:0!important;width:auto!important;border-radius:8px;border:1px solid #c0c8d6;background:#0d1117ee;color:#e8edf5}
+#shiblFlow{height:34px;position:relative}
+#shiblFlow i{position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #c0c8d6;opacity:.5}
+#shiblFlow b{position:absolute;left:calc(50% - 4px);width:10px;height:10px;border-radius:5px;background:#fff;box-shadow:0 0 8px #d4af37;animation:flow 1.6s linear infinite}
+@keyframes flow{from{top:0}to{top:26px}}
+#shiblPin{position:fixed;inset:0;z-index:9500;background:#000c;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px}
+#shiblPin input{font-size:20px;text-align:center;color:#111;width:160px;border-radius:8px;padding:6px}</style>
+<div id="shiblDock"></div>
+<div id="shiblPin"><span style="color:#fff">رمز المالك (أول مرة تحدده)</span><input type="password" inputmode="numeric"><button class="glass-btn px-4 py-2 rounded">دخول</button></div>
+<script>(function(){
+function $(i){return document.getElementById(i)}
+var main=document.querySelector('#shiblAppRoot main'),acc=$('accountCard'),plat=$('tradingPlatformSection'),globe=$('chart');
+if(!main||!acc||!plat)return;
+var live=document.createElement('div');live.id='shiblLive';
+['settings','strategies'].forEach(function(i){if($(i))live.appendChild($(i))});
+var flow=document.createElement('div');flow.id='shiblFlow';flow.innerHTML='<i></i><b></b>';
+var order=[acc,live,plat,flow,globe].filter(Boolean),ref=main.firstChild;
+order.forEach(function(n){main.insertBefore(n,ref===n?(ref=n.nextSibling):ref)});
+setInterval(function(){var c=$('qxCount3');if(c&&c.parentNode!==plat)plat.appendChild(c)},1000);
+function go(n){if(n)n.scrollIntoView({behavior:'smooth'})}
+function btn(t,f){var b=document.createElement('button');b.textContent=t;b.onclick=f;$('shiblDock').appendChild(b)}
+btn('▶ الشبل',function(){go(acc)});btn('المخاطر',function(){go($('settings'))});btn('الإعدادات',function(){go(live)});
+var pin=$('shiblPin'),inp=pin.querySelector('input');
+btn('🔒 المالك',function(){inp.value='';pin.style.display='flex'});
+pin.querySelector('button').onclick=function(){var v=inp.value,k='shiblPin',saved=null;try{saved=localStorage.getItem(k)}catch(e){}
+pin.style.display='none';if(!v)return;if(!saved){try{localStorage.setItem(k,v)}catch(e){}saved=v}
+var s=$('privateOwnerSection');if(v===saved&&s){s.classList.toggle('hidden');go(s)}};
+var y0=null;addEventListener('touchstart',function(e){y0=scrollY<=0?e.touches[0].clientY:null},{passive:true});
+addEventListener('touchend',function(e){if(y0!==null&&scrollY<=0&&e.changedTouches[0].clientY-y0>220)location.reload()},{passive:true});
+})();</script>
 </body>
 </html>

@@ -249,17 +249,21 @@ public class MainActivity extends Activity {
                 int layer = c.saveLayer(0, 0, w, h, null);
                 super.dispatchDraw(c);
                 fade.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
-                fade.setShader(new android.graphics.RadialGradient(w / 2f, w / 2f, w / 2f,
-                        new int[] {0xFF000000, 0xEE000000, 0x00000000}, new float[] {0f, 0.55f, 1f},
+                fade.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
+                        new int[] {0x00000000, 0xFF000000, 0xFF000000, 0x00000000}, new float[] {0f, 0.22f, 0.78f, 1f},
                         android.graphics.Shader.TileMode.CLAMP));
-                c.scale(1f, h / (float) w);
-                c.drawRect(0, 0, w, w, fade);
+                c.drawRect(0, 0, w, h, fade);
                 c.restoreToCount(layer);
             }
         };
         lionBox = box;
+        final View gold = new View(this);
+        gold.setBackgroundColor(0x55D4A020);
+        gold.setElevation(dp(59));
+        gold.setOutlineProvider(null);
+        root.addView(gold, new FrameLayout.LayoutParams(-1, -1));
         final android.media.MediaPlayer player = new android.media.MediaPlayer();
-        final Runnable done = () -> { if (lionBox == box) { root.removeView(box); lionBox = null; player.release(); } };
+        final Runnable done = () -> { if (lionBox == box) { root.removeView(box); root.removeView(gold); lionBox = null; player.release(); } };
         android.view.TextureView screen = new android.view.TextureView(this);
         screen.setOpaque(false);
         screen.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
