@@ -151,7 +151,69 @@ public class MainActivity extends Activity {
         }, 2500);
     }
 
+    private android.widget.TextView hudTop, hudPanel, hudArrow;
+    private android.widget.VideoView lionView;
+
+    private android.widget.TextView hudText(int gravity, int bottom, int size) {
+        android.widget.TextView t = new android.widget.TextView(this);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xE612151C); bg.setCornerRadius(dp(10)); bg.setStroke(dp(1), 0xFFD4AF37);
+        t.setBackground(bg); t.setTextColor(0xFFF5E6B3); t.setTextSize(size);
+        t.setPadding(dp(10), dp(4), dp(10), dp(4)); t.setElevation(40f);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, gravity);
+        p.setMargins(dp(8), cameraInset() + dp(48), dp(8), dp(bottom));
+        root.addView(t, p);
+        return t;
+    }
+
+    private void shiblHud(String json) {
+        try {
+            org.json.JSONObject d = new org.json.JSONObject(json);
+            if (hudTop == null) {
+                hudTop = hudText(android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL, 0, 13);
+                android.graphics.drawable.Drawable lion = getResources().getDrawable(R.drawable.shibl_logo);
+                lion.setBounds(0, 0, dp(26), dp(26));
+                hudTop.setCompoundDrawables(lion, null, null, null);
+                hudTop.setCompoundDrawablePadding(dp(8));
+                hudArrow = hudText(android.view.Gravity.BOTTOM | android.view.Gravity.LEFT, 32, 16);
+                hudPanel = hudText(android.view.Gravity.BOTTOM | android.view.Gravity.LEFT, 72, 11);
+                hudPanel.setVisibility(View.GONE);
+                hudArrow.setOnClickListener(v -> hudPanel.setVisibility(hudPanel.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+            }
+            hudTop.setVisibility(quotexFull ? View.VISIBLE : View.GONE);
+            hudTop.setText("الصفقات " + d.optInt("trades") + "  |  الربح $" + String.format(java.util.Locale.US, "%.2f", d.optDouble("profit", 0)));
+            String way = d.optString("way");
+            StringBuilder s = new StringBuilder(d.optString("pair") + "  " + way + "  " + d.optInt("score") + "%");
+            org.json.JSONArray c = d.optJSONArray("checks");
+            for (int i = 0; c != null && i < c.length(); i++) {
+                org.json.JSONArray r = c.getJSONArray(i);
+                s.append("\n").append(r.getBoolean(1) ? "✅ " : "❌ ").append(r.getString(0)).append(" ").append(r.optString(2));
+            }
+            hudPanel.setText(s.toString());
+            hudArrow.setText((hudPanel.getVisibility() == View.GONE ? "▲ " : "▼ ") + d.optInt("score") + "%");
+        } catch (Exception ignored) { }
+    }
+
+    private void lionWin() {
+        if (lionView != null) return;
+        lionView = new android.widget.VideoView(this);
+        lionView.setZOrderOnTop(true);
+        int w = Math.round(getResources().getDisplayMetrics().widthPixels * 0.9f);
+        root.addView(lionView, new FrameLayout.LayoutParams(w, w * 484 / 576, android.view.Gravity.CENTER));
+        final Runnable done = () -> { if (lionView != null) { lionView.stopPlayback(); root.removeView(lionView); lionView = null; } };
+        lionView.setOnCompletionListener(mp -> done.run());
+        lionView.setOnErrorListener((mp, a, b) -> { done.run(); return true; });
+        lionView.setVideoURI(Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.lion_win));
+        lionView.start();
+    }
+
     private class HostBridge {
+        @JavascriptInterface
+        public void v16(final String json) { runOnUiThread(() -> shiblHud(json)); }
+
+        @JavascriptInterface
+        public void win() { runOnUiThread(() -> lionWin()); }
+
         @JavascriptInterface
         public void switchPair(final String symbol) { runOnUiThread(() -> switchQuotexPair(symbol)); }
 

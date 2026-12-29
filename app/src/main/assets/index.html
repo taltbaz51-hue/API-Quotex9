@@ -2496,5 +2496,30 @@ div.grid:has(>div>#srvSyncPill){grid-template-columns:1fr 1fr!important}
 #shiblChecks .go{font-size:13px;padding:6px 16px}
 </style>
 <style id="shibl-v13">#qxChart{border:2px solid #ffd45a!important;border-radius:14px;box-shadow:0 0 10px #ffc83d,0 0 22px rgba(255,200,61,.45)}</style>
+<canvas id="shiblBoot" style="position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;background:#05070a"></canvas>
+<script>
+(function(){
+var c=document.getElementById('shiblBoot'),W=c.width=innerWidth,H=c.height=innerHeight,x=c.getContext('2d');
+x.font='bold '+W/5+'px sans-serif';x.textAlign='center';x.fillStyle='#fff';x.fillText('SHIBL',W/2,H/2);
+var px=x.getImageData(0,0,W,H).data,P=[];
+for(var y=0;y<H;y+=5)for(var i=0;i<W;i+=5)if(px[(y*W+i)*4+3]>128)P.push({x:i,y:y,sx:Math.random()<.5?0:W,sy:Math.random()*H,d:i/W*.45});
+var t0=null;
+function f(t){t0=t0||t;var k=(t-t0)/3200;x.fillStyle='#05070a';x.fillRect(0,0,W,H);
+P.forEach(function(p){var q=Math.max(0,Math.min(1,(k-p.d)*2.4)),r=Math.max(0,q-.12);
+x.strokeStyle='#d4af37';x.beginPath();x.moveTo(p.sx+(p.x-p.sx)*r,p.sy+(p.y-p.sy)*r);x.lineTo(p.sx+(p.x-p.sx)*q,p.sy+(p.y-p.sy)*q);x.stroke();
+if(q===1){x.fillStyle='#f5e6b3';x.fillRect(p.x,p.y,3,3);}});
+x.fillStyle='#7ee0a1';x.fillRect(0,(k*3%1)*H,W,2);
+if(k<1)requestAnimationFrame(f);else c.remove();}
+requestAnimationFrame(f);
+var st={trades:0,profit:0},last={},old=window.fetch;
+function push(){try{window.ShiblHost.v16(JSON.stringify(Object.assign({},last,st)));}catch(e){}}
+window.fetch=function(u){var url=String(u&&u.url||u);return old.apply(this,arguments).then(function(res){
+if(res.ok&&url.indexOf('/api/owner/auto/')>=0)res.clone().json().then(function(d){
+if(url.indexOf('/auto/signal')>=0){last={pair:(d.names||{})[d.focus]||d.focus||'',way:d.way,score:Number(d.score)||0,checks:d.checks};push();}
+if(url.indexOf('/auto/result')>=0){var p=Number(d.profit)||0;st.trades++;st.profit+=p;push();if(p>0)try{window.ShiblHost.win();}catch(e){}}
+}).catch(function(){});
+return res;});};
+})();
+</script>
 </body>
 </html>
