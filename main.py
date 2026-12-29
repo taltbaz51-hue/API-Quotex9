@@ -1420,6 +1420,68 @@ def _filters(pair, frame, direction):
     return rows
 
 
+_strike_used = {}
+
+
+def _strike_on():
+    try:
+        return _data_file("strategy.txt").read_text() == "strike"
+    except OSError:
+        return False
+
+
+@app.post("/api/owner/strategy", dependencies=[Depends(require_admin)])
+async def owner_strategy(data: dict):
+    if "on" in data:
+        _data_file("strategy.txt").write_text("strike" if data["on"] else "")
+    return {"on": _strike_on()}
+
+
+def _ema(values, n):
+    out = values[0]
+    for v in values[1:]:
+        out += (v - out) * 2 / (n + 1)
+    return out
+
+
+def _strike(candles):
+    """SHIBL LION STRIKE X on closed 1M candles. All six conditions must agree."""
+    if len(candles) < 40:
+        return None
+    closes = [c["close"] for c in candles]
+    last = candles[-1]
+    e9, e21 = _ema(closes, 9), _ema(closes, 21)
+    moves = [b - a for a, b in zip(closes, closes[1:])]
+    gain = sum(max(x, 0) for x in moves[:14]) / 14
+    loss = sum(max(-x, 0) for x in moves[:14]) / 14
+    for x in moves[14:]:
+        gain, loss = (gain * 13 + max(x, 0)) / 14, (loss * 13 + max(-x, 0)) / 14
+    rsi = 100 * gain / (gain + loss) if gain + loss else 50
+    atr = sum(c["high"] - c["low"] for c in candles[-14:]) / 14
+    up = e9 > e21
+    sign = 1 if up else -1
+    old, recent, tol = candles[-23:-3], candles[-3:], atr * 0.5
+    support, resist = min(c["low"] for c in old), max(c["high"] for c in old)
+    if up:
+        level = (any(c["low"] <= support + tol for c in recent) and last["close"] > support) or \
+                (last["close"] > resist and min(c["low"] for c in recent) <= resist + tol)
+    else:
+        level = (any(c["high"] >= resist - tol for c in recent) and last["close"] < resist) or \
+                (last["close"] < support and max(c["high"] for c in recent) >= support - tol)
+    spread = last["high"] - last["low"]
+    mean = sum(range(10)) / 10
+    slope = sum((i - 4.5) * (c - sum(closes[-10:]) / 10) for i, c in enumerate(closes[-10:]))
+    rows = [["اتجاه EMA", abs(e9 - e21) > atr * 0.15, "صاعد" if up else "هابط", 25],
+            ["موقع السعر", (last["close"] - e9) * sign > 0 and (last["close"] - e21) * sign > 0, "", 15],
+            ["RSI", 52 < rsi < 68 if up else 32 < rsi < 48, str(round(rsi)), 15],
+            ["دعم ومقاومة", level, "", 25],
+            ["تأكيد الشمعة", (last["close"] - last["open"]) * sign > 0 and abs(last["close"] - last["open"]) >= spread * 0.5, "", 20]]
+    score = sum(r[3] for r in rows if r[1])
+    agree = slope * sign > 0
+    rows = [r[:3] for r in rows] + [["التحليل المستقبلي", agree, "صعود" if slope > 0 else "هبوط"]]
+    return {"way": "CALL" if up else "PUT", "score": score, "rows": rows, "ok": all(r[1] for r in rows)}
+
+
 @app.get("/api/owner/auto/signal", dependencies=[Depends(require_admin)])
 async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = "", fresh: int = 0):
     """Watch one pair; move to the next after 3 closed candles without a setup."""
@@ -1541,8 +1603,25 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
     if stopped:
         signal = None
         checks.insert(0, ["الحماية", False, stopped])
+    need = ""
+    if _strike_on():
+        found = _strike(item["candles"]) if item and frame == 60 else None
+        signal, checks, score = None, [], 0
+        if frame != 60:
+            need = "لازم تختار فريم الدقيقة 1M"
+        elif not found:
+            need = "بانتظار شموع كافية للتحليل"
+        else:
+            score, checks = found["score"], list(found["rows"])
+            if found["ok"] and sig and age < frame:
+                signal = {**sig, "bias": found["way"].lower() if str(sig.get("bias", "")).islower() else found["way"], "score": score}
+                sig = signal
+        if stopped:
+            signal = None
+            need = stopped
+            checks.insert(0, ["الحماية", False, stopped])
     stamp = f'{_focus["pair"]}|{item["latest_closed_at"] if item else 0}'
-    return {"checks": checks, "stamp": stamp, "way": str(sig.get("bias")).upper() if sig else "", "mark": mark, "top": [[r[2], r[0], r[3]] for r in _focus.get("ranked", [])],
+    return {"need": need, "strike": _strike_on(), "checks": checks, "stamp": stamp, "way": str(sig.get("bias")).upper() if sig else "", "mark": mark, "top": [[r[2], r[0], r[3]] for r in _focus.get("ranked", [])],
             "next": {"pair": ahead[2], "score": ahead[0], "payout": ahead[1], "bias": ahead[3]} if ahead else None,
             "signal": signal, "focus": _focus["pair"], "score": score, "bias": sig.get("bias") if sig else None,
             "missed": min(2, int((now - _focus.get("since", now)) // frame)),
@@ -1554,7 +1633,7 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
 @app.post("/api/owner/auto/result", dependencies=[Depends(require_admin)])
 async def owner_auto_result(data: dict):
     try:
-        wait = int(data.get("duration", 60)) + 120
+        wait = max(int(data.get("duration", 60)), 180 if _strike_on() else 0) + 120
         profit = await check_result({"id": data.get("id"), "amount": data.get("amount")}, timeout=wait)
         _log_trade({"event": "result", "id": data.get("id"), "profit": profit})
         if profit:
@@ -1588,7 +1667,15 @@ async def owner_auto_order(order: dict):
         if _busy.get(pair, 0) > time.time():
             return {"ok": False, "skipped": True}  # never two open trades on one pair
         cached = _bridge_market_cache.get((pair, frame))
-        if not cached or _total(cached["candles"], order.get("direction"), order.get("score")) < _MIN_SCORE:
+        strike = _strike_on()
+        if strike:
+            found = _strike(cached["candles"]) if cached and frame == 60 else None
+            if not found or not found["ok"] or found["way"] != str(order.get("direction", "")).upper():
+                return {"ok": False, "skipped": True}
+            if _strike_used.get(pair) == cached["latest_closed_at"]:
+                return {"ok": False, "skipped": True}  # one entry per candle
+            _strike_used[pair] = cached["latest_closed_at"]
+        if not strike and (not cached or _total(cached["candles"], order.get("direction"), order.get("score")) < _MIN_SCORE):
             return {"ok": False, "skipped": True}  # total below 70, no entry
         if await _guard():
             return {"ok": False, "skipped": True}  # daily protection
@@ -1614,6 +1701,8 @@ async def owner_auto_order(order: dict):
             # Longer analysis frames use the remaining time in the current candle,
             # clamped to Quotex's supported expiry range.
             duration = max(5, min(frame, int(__import__("math").ceil(frame - elapsed))))
+        if strike:
+            duration = 180
         print("ORDER SENT:", order.get("pair"), order.get("direction"), duration, flush=True)
         try:
             info = await place_order(order.get("pair"), order.get("direction"), order.get("amount"), duration)

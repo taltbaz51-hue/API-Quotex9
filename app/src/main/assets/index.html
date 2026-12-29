@@ -2583,5 +2583,27 @@ if(globe&&banner){banner.parentNode.insertBefore(globe,banner);setTimeout(functi
 var b=document.querySelector('#shiblDock button');if(b&&control)b.onclick=function(){control.scrollIntoView({behavior:'smooth'})};
 var s=document.querySelectorAll('#shiblDock button')[2];if(s&&meters)s.onclick=function(){meters.scrollIntoView({behavior:'smooth'})};
 })();</script>
+<style>#tradingPlatformSection,#shiblMeters{zoom:.92}
+#strikeCard{border:1.5px solid #d4af37;border-radius:14px;padding:10px;color:#f5e6b3;font-size:12px;white-space:pre-line}
+#strikeCard img{width:44px;height:44px;border-radius:22px;border:2px solid #d4af37;float:left;object-fit:cover}
+#strikeCard button{margin-top:6px;padding:5px 14px;border-radius:8px;border:1px solid #d4af37;color:#f5e6b3}
+#strikeNeed{position:fixed;top:40%;left:10%;right:10%;z-index:9600;display:none;background:#11141bf5;border:2px solid #d4af37;border-radius:14px;padding:14px;text-align:center;color:#f5e6b3}</style>
+<div id="strikeNeed"></div>
+<script>(function(){
+var st=document.getElementById('strategies');if(!st)return;
+var card=document.createElement('div');card.id='strikeCard';
+card.innerHTML='<img src="./shibl-lion-emblem.png" alt=""><b>SHIBL LION STRIKE X</b><br>اقتنص الفرصة بذكاء، ولا تطارد السوق.<br>فريم 1M • صفقة 3 دقايق<br><button type="button">تشغيل</button><div></div>';
+st.appendChild(card);
+var btn=card.querySelector('button'),info=card.querySelector('div'),need=document.getElementById('strikeNeed'),on=false,head=null,base='',shown='',old=window.fetch,timer;
+function pop(t){need.textContent='🦁 '+t;need.style.display='block';clearTimeout(timer);timer=setTimeout(function(){need.style.display='none'},4000)}
+function mark(v){on=v;btn.textContent=v?'✓ شغالة — اضغط للإيقاف':'تشغيل'}
+btn.onclick=function(){if(!head){pop('لازم تتصل بالحساب أول');return}
+var hd=new Headers(head);hd.set('Content-Type','application/json');
+old(base+'/api/owner/strategy',{method:'POST',headers:hd,body:JSON.stringify({on:!on})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){mark(d.on)}).catch(function(){pop('ما تغيرت الاستراتيجية، أعد الاتصال')})};
+window.fetch=function(u,o){var url=String(u&&u.url||u),i=url.indexOf('/api/');if(i>=0&&o&&o.headers){head=o.headers;base=url.slice(0,i)}
+return old.apply(this,arguments).then(function(r){if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){mark(!!d.strike);
+info.textContent=d.strike?(d.way?'الحالي: '+d.way+' • قوة '+d.score+'/100\n':'')+(d.checks||[]).map(function(c){return (c[1]?'✓ ':'✗ ')+c[0]+' '+c[2]}).join('\n'):'';
+if(d.strike&&d.need&&d.need!==shown)pop(d.need);shown=d.need||''}).catch(function(){});return r})};
+})();</script>
 </body>
 </html>
