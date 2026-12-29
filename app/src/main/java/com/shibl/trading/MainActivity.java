@@ -157,9 +157,9 @@ public class MainActivity extends Activity {
     private android.widget.TextView hudText(int gravity, int bottom, int size) {
         android.widget.TextView t = new android.widget.TextView(this);
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xE612151C); bg.setCornerRadius(dp(10)); bg.setStroke(dp(1), 0xFFD4AF37);
-        t.setBackground(bg); t.setTextColor(0xFFF5E6B3); t.setTextSize(size);
-        t.setPadding(dp(10), dp(4), dp(10), dp(4)); t.setElevation(40f);
+        bg.setColor(0xE612151C); bg.setCornerRadius(dp(10)); bg.setStroke(dp(1), 0xFFC0C8D6);
+        t.setBackground(bg); t.setTextColor(0xFFE8EDF5); t.setTextSize(size);
+        t.setPadding(dp(5), dp(1), dp(5), dp(1)); t.setElevation(40f);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, gravity);
         p.setMargins(dp(8), cameraInset() + dp(48), dp(8), dp(bottom));
         root.addView(t, p);
@@ -170,28 +170,64 @@ public class MainActivity extends Activity {
         try {
             org.json.JSONObject d = new org.json.JSONObject(json);
             if (hudTop == null) {
-                hudTop = hudText(android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL, 0, 13);
+                hudTop = hudText(android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL, 0, 11);
                 android.graphics.drawable.Drawable lion = getResources().getDrawable(R.drawable.shibl_logo);
                 lion.setBounds(0, 0, dp(26), dp(26));
                 hudTop.setCompoundDrawables(lion, null, null, null);
                 hudTop.setCompoundDrawablePadding(dp(8));
-                hudArrow = hudText(android.view.Gravity.BOTTOM | android.view.Gravity.LEFT, 32, 16);
-                hudPanel = hudText(android.view.Gravity.BOTTOM | android.view.Gravity.LEFT, 72, 11);
+                hudArrow = hudText(android.view.Gravity.BOTTOM | android.view.Gravity.LEFT, 30, 10);
+                hudPanel = hudText(android.view.Gravity.BOTTOM | android.view.Gravity.LEFT, 52, 9);
                 hudPanel.setVisibility(View.GONE);
                 hudArrow.setOnClickListener(v -> hudPanel.setVisibility(hudPanel.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
             }
             hudTop.setVisibility(quotexFull ? View.VISIBLE : View.GONE);
             hudTop.setText("الصفقات " + d.optInt("trades") + "  |  الربح $" + String.format(java.util.Locale.US, "%.2f", d.optDouble("profit", 0)));
             String way = d.optString("way");
+            hudArrow.setVisibility(quotexFull ? View.VISIBLE : View.GONE);
+            if (!quotexFull) hudPanel.setVisibility(View.GONE);
+            String stamp = d.optString("stamp");
+            if (quotexFull && !stamp.equals(lastStamp)) {
+                lastStamp = stamp;
+                hudPanel.setVisibility(View.VISIBLE);
+                hudPanel.removeCallbacks(hidePanel);
+                hudPanel.postDelayed(hidePanel, 6000);
+            }
+            if (platformFrame != null && frameAnim == null) {
+                final android.graphics.drawable.GradientDrawable edge = (android.graphics.drawable.GradientDrawable) platformFrame.getBackground();
+                frameAnim = android.animation.ValueAnimator.ofArgb(0xFFD4AF37, 0xFFFFF3B0, 0xFF2EE59D);
+                frameAnim.setDuration(1800);
+                frameAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                frameAnim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                frameAnim.addUpdateListener(x -> edge.setStroke(dp(3), (Integer) x.getAnimatedValue()));
+                frameAnim.start();
+            }
             StringBuilder s = new StringBuilder(d.optString("pair") + "  " + way + "  " + d.optInt("score") + "%");
             org.json.JSONArray c = d.optJSONArray("checks");
             for (int i = 0; c != null && i < c.length(); i++) {
                 org.json.JSONArray r = c.getJSONArray(i);
-                s.append("\n").append(r.getBoolean(1) ? "✅ " : "❌ ").append(r.getString(0)).append(" ").append(r.optString(2));
+                s.append("\n").append(r.getBoolean(1) ? "✓ " : "✗ ").append(r.getString(0)).append(" ").append(r.optString(2));
             }
             hudPanel.setText(s.toString());
             hudArrow.setText((hudPanel.getVisibility() == View.GONE ? "▲ " : "▼ ") + d.optInt("score") + "%");
         } catch (Exception ignored) { }
+    }
+
+    private String lastStamp = "";
+    private android.animation.ValueAnimator frameAnim;
+    private final Runnable hidePanel = () -> { if (hudPanel != null) hudPanel.setVisibility(View.GONE); };
+
+    private void lionIntro() {
+        lionWin();
+        final android.widget.TextView name = new android.widget.TextView(this);
+        name.setText("شبل التداول");
+        name.setTextSize(34);
+        name.setTextColor(0xFFD4AF37);
+        name.setElevation(60f);
+        root.addView(name, new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL));
+        name.setTranslationY(getResources().getDisplayMetrics().heightPixels * 0.15f);
+        name.setTranslationX(-getResources().getDisplayMetrics().widthPixels);
+        name.animate().translationX(0f).setDuration(1500).start();
+        name.postDelayed(() -> root.removeView(name), 6500);
     }
 
     private void lionWin() {
@@ -210,6 +246,9 @@ public class MainActivity extends Activity {
     private class HostBridge {
         @JavascriptInterface
         public void v16(final String json) { runOnUiThread(() -> shiblHud(json)); }
+
+        @JavascriptInterface
+        public void intro() { runOnUiThread(() -> lionIntro()); }
 
         @JavascriptInterface
         public void win() { runOnUiThread(() -> lionWin()); }

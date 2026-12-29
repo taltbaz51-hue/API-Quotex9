@@ -1455,7 +1455,7 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
         return max(ranked, key=lambda r: r[:2]) if ranked else None
 
     # 3 candles without a trade: go where the second engine points
-    if pairs and (_focus.pop("traded", False) or now - _focus.get("since", now) >= frame):
+    if pairs and now - _focus.get("since", now) >= 3 * frame and _busy.get(pair, 0) <= time.time():
         ahead = scout(pair)
         pair = ahead[2] if ahead else pairs[(pairs.index(pair) + 1) % len(pairs)] if pair in pairs else pairs[0]
         _focus.update(pair=pair, since=now)
@@ -1473,7 +1473,7 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
 
     sig, age = analyse(pair)
     # Switch immediately when another eligible pair has a materially stronger setup.
-    if not pick:
+    if False:  # no early pair switching
         ahead = scout(pair)
         current_score = float(sig.get("score", 0) or 0) if sig else 0
         if ahead and ahead[0] >= 75 and ahead[0] >= current_score + 5:

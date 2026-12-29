@@ -2509,13 +2509,13 @@ P.forEach(function(p){var q=Math.max(0,Math.min(1,(k-p.d)*2.4)),r=Math.max(0,q-.
 x.strokeStyle='#d4af37';x.beginPath();x.moveTo(p.sx+(p.x-p.sx)*r,p.sy+(p.y-p.sy)*r);x.lineTo(p.sx+(p.x-p.sx)*q,p.sy+(p.y-p.sy)*q);x.stroke();
 if(q===1){x.fillStyle='#f5e6b3';x.fillRect(p.x,p.y,3,3);}});
 x.fillStyle='#7ee0a1';x.fillRect(0,(k*3%1)*H,W,2);
-if(k<1)requestAnimationFrame(f);else c.remove();}
+if(k<1)requestAnimationFrame(f);else{c.remove();try{window.ShiblHost.intro();}catch(e){}}}
 requestAnimationFrame(f);
 var st={trades:0,profit:0},last={},old=window.fetch;
 function push(){try{window.ShiblHost.v16(JSON.stringify(Object.assign({},last,st)));}catch(e){}}
 window.fetch=function(u){var url=String(u&&u.url||u);return old.apply(this,arguments).then(function(res){
 if(res.ok&&url.indexOf('/api/owner/auto/')>=0)res.clone().json().then(function(d){
-if(url.indexOf('/auto/signal')>=0){last={pair:(d.names||{})[d.focus]||d.focus||'',way:d.way,score:Number(d.score)||0,checks:d.checks};push();}
+if(url.indexOf('/auto/signal')>=0){last={pair:(d.names||{})[d.focus]||d.focus||'',way:d.way,stamp:d.stamp,score:Number(d.score)||0,checks:d.checks};push();}
 if(url.indexOf('/auto/result')>=0){var p=Number(d.profit)||0;st.trades++;st.profit+=p;push();if(p>0)try{window.ShiblHost.win();}catch(e){}}
 }).catch(function(){});
 return res;});};
