@@ -180,7 +180,7 @@ public class MainActivity extends Activity {
                 hudPanel.setVisibility(View.GONE);
                 hudArrow.setOnClickListener(v -> { if (checkList != null) checkList.setVisibility(checkList.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE); });
             }
-            hudTop.setVisibility(quotexFull ? View.VISIBLE : View.GONE);
+            hudTop.setVisibility(View.GONE);
             hudTop.setText("الصفقات " + d.optInt("trades") + "  |  الربح $" + String.format(java.util.Locale.US, "%.2f", d.optDouble("profit", 0)));
             String way = d.optString("way");
             hudArrow.setVisibility(quotexFull ? View.VISIBLE : View.GONE);
@@ -188,13 +188,12 @@ public class MainActivity extends Activity {
             String stamp = d.optString("stamp");
             if (quotexFull && !stamp.equals(lastStamp)) {
                 lastStamp = stamp;
-                if (checkList != null) checkList.setVisibility(View.VISIBLE);
                 hudPanel.removeCallbacks(hidePanel);
                 hudPanel.postDelayed(hidePanel, 6000);
             }
             if (platformFrame != null && frameAnim == null) {
                 final android.graphics.drawable.GradientDrawable edge = (android.graphics.drawable.GradientDrawable) platformFrame.getBackground();
-                frameAnim = android.animation.ValueAnimator.ofArgb(0xFFD4AF37, 0xFFFFF3B0, 0xFF2EE59D);
+                frameAnim = android.animation.ValueAnimator.ofArgb(0xFF8E99AD, 0xFFFFFFFF, 0xFFC0C8D6);
                 frameAnim.setDuration(1800);
                 frameAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
                 frameAnim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
@@ -217,7 +216,14 @@ public class MainActivity extends Activity {
     private final Runnable hidePanel = () -> { if (MainActivity.this.checkList != null) MainActivity.this.checkList.setVisibility(View.GONE); };
 
     private void lionIntro() {
-        lionWin();
+        final android.widget.ImageView badge = new android.widget.ImageView(this);
+        badge.setImageResource(R.drawable.shibl_logo);
+        badge.setElevation(dp(60));
+        badge.setOutlineProvider(null);
+        badge.setAlpha(0f);
+        root.addView(badge, new FrameLayout.LayoutParams(dp(180), dp(180), android.view.Gravity.CENTER));
+        badge.animate().alpha(1f).setDuration(900).start();
+        badge.postDelayed(() -> root.removeView(badge), 3500);
         final android.widget.TextView name = new android.widget.TextView(this);
         name.setText("شبل التداول");
         name.setTextSize(34);
@@ -227,20 +233,67 @@ public class MainActivity extends Activity {
         name.setTranslationY(getResources().getDisplayMetrics().heightPixels * 0.15f);
         name.setTranslationX(-getResources().getDisplayMetrics().widthPixels);
         name.animate().translationX(0f).setDuration(1500).start();
-        name.postDelayed(() -> root.removeView(name), 6500);
+        name.postDelayed(() -> root.removeView(name), 3500);
     }
 
+    private android.widget.FrameLayout lionBox;
+
     private void lionWin() {
-        if (lionView != null) return;
-        lionView = new android.widget.VideoView(this);
-        lionView.setZOrderOnTop(true);
-        int w = Math.round(getResources().getDisplayMetrics().widthPixels * 0.9f);
-        root.addView(lionView, new FrameLayout.LayoutParams(w, w * 484 / 576, android.view.Gravity.CENTER));
-        final Runnable done = () -> { if (lionView != null) { lionView.stopPlayback(); root.removeView(lionView); lionView = null; } };
-        lionView.setOnCompletionListener(mp -> done.run());
-        lionView.setOnErrorListener((mp, a, b) -> { done.run(); return true; });
-        lionView.setVideoURI(Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.lion_win));
-        lionView.start();
+        if (lionBox != null) return;
+        final FrameLayout box = new FrameLayout(this) {
+            private final android.graphics.Paint fade = new android.graphics.Paint();
+            @Override
+            protected void dispatchDraw(android.graphics.Canvas c) {
+                int w = getWidth(), h = getHeight();
+                if (w == 0 || h == 0) return;
+                int layer = c.saveLayer(0, 0, w, h, null);
+                super.dispatchDraw(c);
+                fade.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+                fade.setShader(new android.graphics.RadialGradient(w / 2f, w / 2f, w / 2f,
+                        new int[] {0xFF000000, 0xEE000000, 0x00000000}, new float[] {0f, 0.55f, 1f},
+                        android.graphics.Shader.TileMode.CLAMP));
+                c.scale(1f, h / (float) w);
+                c.drawRect(0, 0, w, w, fade);
+                c.restoreToCount(layer);
+            }
+        };
+        lionBox = box;
+        final android.media.MediaPlayer player = new android.media.MediaPlayer();
+        final Runnable done = () -> { if (lionBox == box) { root.removeView(box); lionBox = null; player.release(); } };
+        android.view.TextureView screen = new android.view.TextureView(this);
+        screen.setOpaque(false);
+        screen.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
+            @Override
+            public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture s, int w, int h) {
+                try {
+                    player.setDataSource(MainActivity.this, Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.lion_win));
+                    player.setSurface(new android.view.Surface(s));
+                    player.setVolume(0f, 0f);
+                    player.setOnCompletionListener(m -> done.run());
+                    player.prepare();
+                    player.start();
+                } catch (Exception e) { done.run(); }
+            }
+            @Override public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture s, int w, int h) { }
+            @Override public boolean onSurfaceTextureDestroyed(android.graphics.SurfaceTexture s) { return true; }
+            @Override public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture s) { }
+        });
+        box.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+        box.setElevation(dp(60));
+        box.setOutlineProvider(null);
+        int width = getResources().getDisplayMetrics().widthPixels;
+        root.addView(box, new FrameLayout.LayoutParams(width, width * 484 / 576, android.view.Gravity.CENTER));
+    }
+
+    private CharSequence tint(String text) {
+        android.text.SpannableString s = new android.text.SpannableString(text);
+        String[] find = {"SHIBL TRADING", "رابح[^•\\n]*", "خاسر[^•\\n]*"};
+        int[] color = {0xFFD4AF37, 0xFF2EE59D, 0xFFFF5C6C};
+        for (int i = 0; i < find.length; i++) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(find[i]).matcher(text);
+            while (m.find()) s.setSpan(new android.text.style.ForegroundColorSpan(color[i]), m.start(), m.end(), 0);
+        }
+        return s;
     }
 
     private class HostBridge {
@@ -258,7 +311,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void status(String text) {
-            runOnUiThread(() -> { if (statusBar != null && text != null && text.length() < 300) statusBar.setText(text); });
+            runOnUiThread(() -> { if (statusBar != null && text != null && text.length() < 300) statusBar.setText(tint(text)); });
         }
 
         @JavascriptInterface
@@ -439,7 +492,7 @@ public class MainActivity extends Activity {
         topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         topBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        topBar.setBackground(pill(0xFF0B0803, 0xFFFFD45A, 14));
+        topBar.setBackground(pill(0xFF0B0803, 0xFFE8EDF5, 14));
         topBar.setPadding(dp(6), 0, dp(6), 0);
         topBar.setVisibility(View.GONE);
 
@@ -463,7 +516,7 @@ public class MainActivity extends Activity {
         topBar.addView(backButton, new android.widget.LinearLayout.LayoutParams(dp(68), dp(34)));
 
         statusBar = new android.widget.TextView(this);
-        statusBar.setTextColor(0xFFFFD45A);
+        statusBar.setTextColor(0xFFE8EDF5);
         statusBar.setTextSize(11);
         statusBar.setMaxLines(3);
         statusBar.setGravity(android.view.Gravity.CENTER);
@@ -504,9 +557,9 @@ public class MainActivity extends Activity {
         edge.setColor(Color.TRANSPARENT);
         edge.setStroke(dp(1), 0xFF8E99AD);
         platformFrame = new View(this);
-        android.graphics.drawable.GradientDrawable glow = pill(0, 0x55FFC83D, 16);
-        glow.setStroke(dp(7), 0x55FFC83D);
-        android.graphics.drawable.GradientDrawable gold = pill(0, 0xFFFFD45A, 16);
+        android.graphics.drawable.GradientDrawable glow = pill(0, 0x55C0C8D6, 16);
+        glow.setStroke(dp(7), 0x55C0C8D6);
+        android.graphics.drawable.GradientDrawable gold = pill(0, 0xFFE8EDF5, 16);
         platformFrame.setBackground(new android.graphics.drawable.LayerDrawable(
             new android.graphics.drawable.Drawable[] {glow, gold}));
         platformFrame.setVisibility(View.GONE);
@@ -725,6 +778,7 @@ public class MainActivity extends Activity {
                 android.view.Gravity.TOP | android.view.Gravity.RIGHT);
             at.setMargins(0, dp(130), dp(12), 0);
             quotexPanel.addView(checkList, at);
+            checkList.setVisibility(View.GONE);
         }
         checkList.removeAllViews();
         try {

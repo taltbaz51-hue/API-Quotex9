@@ -1194,11 +1194,11 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         if (lionBusy) return; lionBusy = true;
         var ov = byId('lionVictoryOverlay'), box = byId('victoryRealLionBox'), img = byId('victoryRealLionImg'), ban = byId('victoryRoarBanner'), pl = byId('lionPoseLabel');
         if (!ov || !box || !img) { lionBusy = false; return; }
-        window.playWinTone(); flashOpenMouthLionFace(); setImgSafe(img, LION_FACE_URL); ov.classList.remove('hidden');
+        ov.style.opacity = '0'; ov.style.pointerEvents = 'none'; try { window.ShiblHost.win(); } catch (e) {} window.playWinTone(); flashOpenMouthLionFace(); setImgSafe(img, LION_FACE_URL); ov.classList.remove('hidden');
         if (ban) { ban.textContent = isPreview ? 'معاينة زئير وجه الأسد الحقيقي (بدون صفقة) 🦁' : 'زاد رصيد الحساب! زئير الأسد الحقيقي 🦁🔥'; ban.style.opacity = '0'; }
         box.classList.remove('real-lion-sprint', 'real-lion-charge-roar'); void box.offsetWidth; box.classList.add('real-lion-sprint');
         if (pl) pl.textContent = 'وجه الأسد يتحرك فوق المتصفح!';
-        setTimeout(function () { setImgSafe(img, LION_ROAR_OPEN_URL); box.classList.remove('real-lion-sprint'); void box.offsetWidth; box.classList.add('real-lion-charge-roar'); if (ban) { ban.style.transition = 'opacity .25s ease'; ban.style.opacity = '1'; } if (pl) pl.textContent = 'وجه الأسد يقترب ويفتح فمه ويعوي!'; playLionRoarAndHowl(); }, 1800);
+        setTimeout(function () { setImgSafe(img, LION_ROAR_OPEN_URL); box.classList.remove('real-lion-sprint'); void box.offsetWidth; box.classList.add('real-lion-charge-roar'); if (ban) { ban.style.transition = 'opacity .25s ease'; ban.style.opacity = '1'; } if (pl) pl.textContent = 'وجه الأسد يقترب ويفتح فمه ويعوي!'; playLionRoarAndHowl(); }, 3000);
         setTimeout(function () { ov.classList.add('hidden'); box.classList.remove('real-lion-charge-roar'); if (pl) pl.textContent = accountSynced ? 'الحساب مسجل — الأسد يراقب الشبكة' : I18N[currentLang].lionReady; lionBusy = false; }, 4800);
       }
       window.previewLionRoarOnly = function () { getAudioCtx(); triggerRealLionVictory(true); };
@@ -2528,5 +2528,6 @@ return res;});};
 <script>(function(){var cur='',old=window.fetch;window.fetch=function(u){var url=String(u&&u.url||u);return old.apply(this,arguments).then(function(r){
 if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){if(d.focus&&d.focus!==cur){cur=d.focus;try{window.ShiblHost.switchPair((d.names||{})[cur]||cur)}catch(e){}}}).catch(function(){});
 return r;});};})();</script>
+<style>#shiblTestLion{display:none}</style>
 </body>
 </html>
