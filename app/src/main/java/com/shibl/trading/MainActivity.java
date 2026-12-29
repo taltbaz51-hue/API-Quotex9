@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
                 hudArrow = hudText(android.view.Gravity.BOTTOM | android.view.Gravity.LEFT, 30, 10);
                 hudPanel = hudText(android.view.Gravity.BOTTOM | android.view.Gravity.LEFT, 52, 9);
                 hudPanel.setVisibility(View.GONE);
-                hudArrow.setOnClickListener(v -> hudPanel.setVisibility(hudPanel.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+                hudArrow.setOnClickListener(v -> { if (checkList != null) checkList.setVisibility(checkList.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE); });
             }
             hudTop.setVisibility(quotexFull ? View.VISIBLE : View.GONE);
             hudTop.setText("الصفقات " + d.optInt("trades") + "  |  الربح $" + String.format(java.util.Locale.US, "%.2f", d.optDouble("profit", 0)));
@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
             String stamp = d.optString("stamp");
             if (quotexFull && !stamp.equals(lastStamp)) {
                 lastStamp = stamp;
-                hudPanel.setVisibility(View.VISIBLE);
+                if (checkList != null) checkList.setVisibility(View.VISIBLE);
                 hudPanel.removeCallbacks(hidePanel);
                 hudPanel.postDelayed(hidePanel, 6000);
             }
@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
 
     private String lastStamp = "";
     private android.animation.ValueAnimator frameAnim;
-    private final Runnable hidePanel = () -> { if (hudPanel != null) hudPanel.setVisibility(View.GONE); };
+    private final Runnable hidePanel = () -> { if (MainActivity.this.checkList != null) MainActivity.this.checkList.setVisibility(View.GONE); };
 
     private void lionIntro() {
         lionWin();
@@ -625,7 +625,7 @@ public class MainActivity extends Activity {
         long now = System.currentTimeMillis();
         if (now - lastDiag < 6000) return;
         lastDiag = now;
-        android.widget.Toast.makeText(this, "SHIBL: " + msg, android.widget.Toast.LENGTH_LONG).show();
+        // v18: debug message hidden
     }
 
     private void readQuotexSnapshot(String url) {
@@ -734,15 +734,15 @@ public class MainActivity extends Activity {
                 boolean ok = row.getBoolean(1);
                 android.widget.TextView t = new android.widget.TextView(this);
                 t.setText((ok ? "✓ " : "✗ ") + row.getString(0) + " " + row.optString(2));
-                t.setTextSize(10);
-                t.setTextColor(0xFFFFFFFF);
+                t.setTextSize(8);
+                t.setTextColor(0xFF111318);
                 t.setTextDirection(View.TEXT_DIRECTION_RTL);
                 t.setGravity(android.view.Gravity.CENTER);
-                t.setPadding(dp(10), dp(3), dp(10), dp(3));
-                t.setBackground(pill(ok ? 0xE60B6B3E : 0xE68F1D2B, 0xFFE8B93C, 14));
-                android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(dp(128),
+                t.setPadding(dp(4), 0, dp(4), 0);
+                t.setBackground(pill(ok ? 0xF2E8EDF5 : 0xF29AA4B5, 0xFFFFFFFF, 8));
+                android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(dp(96),
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
-                lp.setMargins(0, 0, 0, dp(3));
+                lp.setMargins(0, 0, 0, dp(2));
                 checkList.addView(t, lp);
             }
         } catch (org.json.JSONException ignored) {
@@ -795,7 +795,7 @@ public class MainActivity extends Activity {
                     canvas.drawLine(p[0] + p[2] * o1, p[1] + p[3] * o1, q[0] + q[2] * o2, q[1] + q[3] * o2, paint);
                 }
             }
-            postInvalidateOnAnimation();
+            postInvalidateDelayed(66);
         }
     }
 

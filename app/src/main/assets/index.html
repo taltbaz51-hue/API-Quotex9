@@ -1054,7 +1054,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         window.__qxFresh = false;
         qx.pick = '';
         var s = res.signal; qx.mark = res.mark; qx.checks = res.checks || []; qx.stamp = res.stamp; qx.way = res.way; qx.sig = res.signal; qx.pairs = res.pairs || []; qx.payouts = res.payouts || {}; qx.closed = res.closed || []; qx.market = activeMarketFile; qx.names = res.names || {}; if (res.focus && res.focus !== qx.shown && window.ShiblHost && window.ShiblHost.switchPair) { qx.shown = res.focus; window.ShiblHost.switchPair(qx.names[res.focus] || res.focus); } qx.focus = res.focus; renderPairChips(); qxList(); if (qx.focus) qxDrawTick();
-        qxCard('Cur', res.focus ? { pair: res.focus, score: res.score, bias: res.bias, payout: (res.payouts || {})[res.focus] } : null); qxCard('Next', res.next); var n3 = byId('qxCount3'); if (n3) n3.textContent = 'عداد الشموع: ' + Math.min(1, (res.missed || 0) + 1) + ' / 1 ثم يبدّل الزوج'; qx.top = res.top || []; qx.score = res.score; qx.bias = res.bias; shiblRenderAnalysis(qx.candles || []);
+        qxCard('Cur', res.focus ? { pair: res.focus, score: res.score, bias: res.bias, payout: (res.payouts || {})[res.focus] } : null); qxCard('Next', res.next); var n3 = byId('qxCount3'); if (n3) n3.textContent = 'عداد الشموع: ' + Math.min(3, (res.missed || 0) + 1) + ' / 3 ثم يبدّل الزوج'; qx.top = res.top || []; qx.score = res.score; qx.bias = res.bias; shiblRenderAnalysis(qx.candles || []);
         if (!s) { setText('scannerAnnouncement', res.error ? 'خطأ سحب البيانات: ' + res.error : res.focus ? 'Waker يراقب ' + qxName(res.focus) + (res.score === null || res.score === undefined ? ' • بانتظار شموع الزوج' : ' • ' + (res.bias === 'CALL' ? '🟢 شراء' : '🔴 هبوط') + ' • الدرجة ' + res.score + '%') + '' : 'بانتظار شموع المنصة…'); return; }
         if (!running || qxTrading || qxLast === s.pair + s.candle_ts) return;
         qxTrading = true; qxLast = s.pair + s.candle_ts; applyServerSignal(s);
@@ -1225,6 +1225,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         row.appendChild(l); row.appendChild(r); list.prepend(row);
       }
       function handleRealTradeOutcome(status, delta, newBalance) {
+        if (status === 'WIN') try { window.ShiblHost.win(); } catch (e) {}
         if (!accountSynced) return;
         var d = Number.isFinite(delta) ? Math.abs(delta) : 0, inc = false;
         if (newBalance !== undefined && Number.isFinite(Number(newBalance))) {
@@ -2521,5 +2522,11 @@ if(url.indexOf('/auto/result')>=0){var p=Number(d.profit)||0;st.trades++;st.prof
 return res;});};
 })();
 </script>
+<style>#shiblChecks .ok,#shiblChecks .no{font-size:9px!important;line-height:1.2!important;padding:1px 6px!important;margin:1px 0!important;min-height:0!important;width:112px!important;background:linear-gradient(#f4f6fa,#aab4c6)!important;color:#111!important;border:1px solid #fff!important;box-shadow:none!important;animation:none!important}#shiblChecks .no{opacity:.7}
+#shiblTestLion{position:fixed;left:6px;bottom:6px;z-index:99999;font-size:10px;padding:2px 8px;border-radius:8px;border:1px solid #fff;background:linear-gradient(#f4f6fa,#aab4c6);color:#111}</style>
+<button id="shiblTestLion" onclick="try{window.ShiblHost.win()}catch(e){}">تجربة الأسد</button>
+<script>(function(){var cur='',old=window.fetch;window.fetch=function(u){var url=String(u&&u.url||u);return old.apply(this,arguments).then(function(r){
+if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){if(d.focus&&d.focus!==cur){cur=d.focus;try{window.ShiblHost.switchPair((d.names||{})[cur]||cur)}catch(e){}}}).catch(function(){});
+return r;});};})();</script>
 </body>
 </html>

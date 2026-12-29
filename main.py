@@ -1408,6 +1408,7 @@ def _adx(candles, n=14):
 
 
 def _filters(pair, frame, direction):
+    return []  # v18: ADX and 5m trend switched off
     """Both must pass, whatever the points say."""
     item = _bridge_market_cache.get((pair, frame))
     strength = _adx(item["candles"]) if item else 0
@@ -1544,7 +1545,7 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
     return {"checks": checks, "stamp": stamp, "way": str(sig.get("bias")).upper() if sig else "", "mark": mark, "top": [[r[2], r[0], r[3]] for r in _focus.get("ranked", [])],
             "next": {"pair": ahead[2], "score": ahead[0], "payout": ahead[1], "bias": ahead[3]} if ahead else None,
             "signal": signal, "focus": _focus["pair"], "score": score, "bias": sig.get("bias") if sig else None,
-            "missed": min(1, int((now - _focus.get("since", now)) // frame)),
+            "missed": min(2, int((now - _focus.get("since", now)) // frame)),
             "payouts": {p: _payouts.get(p) for p in pairs},
             "names": {p: _names.get(p) for p in pairs},
             "pairs": pairs, "scanned": len(pairs), "error": _feeder["last_error"]}
@@ -1560,8 +1561,7 @@ async def owner_auto_result(data: dict):
             _day_state(lambda s: s.update(row=s["row"] + 1 if profit < 0 else 0))
         lost = _order_pairs.pop(data.get("id"), None)
         if lost and profit < 0:
-            _block(lost, 600)
-            _focus.update(pair=None, last=None, missed=0, traded=False)
+            pass  # keep the pair until its 3 candles end
         return {"profit": profit}
     except Exception as exc:
         raise HTTPException(502, f"تعذر معرفة نتيجة الصفقة: {type(exc).__name__}")
