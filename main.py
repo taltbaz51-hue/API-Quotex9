@@ -1479,7 +1479,7 @@ def _strike(candles):
     score = sum(r[3] for r in rows if r[1])
     agree = slope * sign > 0
     rows = [r[:3] for r in rows] + [["التحليل المستقبلي", agree, "صعود" if slope > 0 else "هبوط"]]
-    return {"way": "CALL" if up else "PUT", "score": score, "rows": rows, "ok": all(r[1] for r in rows)}
+    return {"way": "CALL" if up else "PUT", "score": score, "rows": rows, "ok": score >= 75 and rows[0][1] and rows[4][1]}
 
 
 @app.get("/api/owner/auto/signal", dependencies=[Depends(require_admin)])
@@ -1614,7 +1614,7 @@ async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = ""
         else:
             score, checks = found["score"], list(found["rows"])
             if found["ok"] and sig and age < frame:
-                signal = {**sig, "bias": found["way"].lower() if str(sig.get("bias", "")).islower() else found["way"], "score": score}
+                signal = {**sig, "bias": found["way"].lower() if str(sig.get("bias", "")).islower() else found["way"], "direction": found["way"], "score": score}
                 sig = signal
         if stopped:
             signal = None
@@ -1674,7 +1674,6 @@ async def owner_auto_order(order: dict):
                 return {"ok": False, "skipped": True}
             if _strike_used.get(pair) == cached["latest_closed_at"]:
                 return {"ok": False, "skipped": True}  # one entry per candle
-            _strike_used[pair] = cached["latest_closed_at"]
         if not strike and (not cached or _total(cached["candles"], order.get("direction"), order.get("score")) < _MIN_SCORE):
             return {"ok": False, "skipped": True}  # total below 70, no entry
         if await _guard():
@@ -1682,15 +1681,15 @@ async def owner_auto_order(order: dict):
         way = str(order.get("direction", "")).upper()
         if not all(row[1] for row in _filters(pair, frame, way)):
             return {"ok": False, "skipped": True}  # weak or against the higher trend
-        forming = await live_candle(pair, frame)
-        if not forming or (forming["close"] - forming["open"]) * (1 if way == "CALL" else -1) <= 0:
+        forming = None if strike else await live_candle(pair, frame)
+        if not strike and (not forming or (forming["close"] - forming["open"]) * (1 if way == "CALL" else -1) <= 0):
             return {"ok": False, "skipped": True}  # live candle is against the signal
         before = (await get_account())["balance"]
         elapsed = (time.time() + await _clock_offset()) % frame
         otc = str(order.get("pair", "")).lower().endswith("_otc")
         late = elapsed > _ENTRY_WINDOW + 3
         score = float(order.get("score", 0) or 0)
-        if late and frame - elapsed < _MIN_LEFT - 3 and score < 95:
+        if not strike and late and frame - elapsed < _MIN_LEFT - 3 and score < 95:
             return {"ok": False, "skipped": True}  # only exceptional >=95% setups may enter late
         if frame in (60, 120):
             # Strict fixed expiry for 1M and 2M. Only a rare, exceptional signal
@@ -1702,7 +1701,8 @@ async def owner_auto_order(order: dict):
             # clamped to Quotex's supported expiry range.
             duration = max(5, min(frame, int(__import__("math").ceil(frame - elapsed))))
         if strike:
-            duration = 180
+            duration = 120 if found["score"] >= 90 else 180
+            _strike_used[pair] = cached["latest_closed_at"]
         print("ORDER SENT:", order.get("pair"), order.get("direction"), duration, flush=True)
         try:
             info = await place_order(order.get("pair"), order.get("direction"), order.get("amount"), duration)
