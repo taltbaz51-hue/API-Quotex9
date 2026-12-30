@@ -2609,5 +2609,30 @@ return old.apply(this,arguments).then(function(r){if(r.ok&&url.indexOf('/api/own
 info.textContent=d.strike?(d.way?'الحالي: '+d.way+' • قوة '+d.score+'/100\n':'')+(d.checks||[]).map(function(c){return (c[1]?'✓ ':'✗ ')+c[0]+' '+c[2]}).join('\n'):'';
 if(d.strike&&d.need&&d.need!==shown)pop(d.need);shown=d.need||''}).catch(function(){});return r})};
 })();</script>
+<style>
+#strategies{padding:10px!important;gap:6px!important}
+#strategies article{padding:7px 10px!important;border:1px solid #c0c8d6!important;border-radius:12px}
+#strategies article b{font-size:12px!important}#strategies article small{font-size:10px!important}
+#strategies article div.w-12{width:34px!important;height:34px!important}
+#strategies article button{zoom:.8}
+#strikeCard{border:0!important;padding:0!important}#strikeCard>div:last-child{font-size:10px;padding:0 8px}
+#accountCard,#shiblMeters{zoom:.84}
+#shiblLine24{height:3px;flex:none;border-radius:3px;background:linear-gradient(90deg,#3a414d,#c0c8d6,#fff,#c0c8d6,#3a414d);background-size:200% 100%;animation:line24 2.4s linear infinite}
+#shiblLine24.run{height:4px;animation-duration:.8s;box-shadow:0 0 8px #fff}
+@keyframes line24{from{background-position:200% 0}to{background-position:0 0}}</style>
+<script>(function(){
+var acc=document.getElementById('accountCard'),st=document.getElementById('strategies'),sw=document.getElementById('strikeSwitch');
+if(acc){var l=document.createElement('div');l.id='shiblLine24';acc.parentNode.insertBefore(l,acc.nextSibling);
+var t,old=window.fetch;window.fetch=function(u){if(String(u&&u.url||u).indexOf('/auto/signal')>=0){l.className='run';clearTimeout(t);t=setTimeout(function(){l.className=''},8000)}return old.apply(this,arguments)}}
+if(!st||!sw)return;
+function art(path){return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#14100a"/>'+path+'</svg>')}
+var shield=art('<path d="M24 6l15 6v11c0 10-7 16-15 19-8-3-15-9-15-19V12z" fill="none" stroke="#d4af37" stroke-width="2.5"/><path d="M14 29l7-8 5 5 9-11" fill="none" stroke="#fff" stroke-width="2.5"/>');
+var bolt=art('<circle cx="24" cy="24" r="17" fill="none" stroke="#d4af37" stroke-width="2"/><path d="M24 2v9M24 37v9M2 24h9M37 24h9" stroke="#d4af37" stroke-width="2"/><path d="M27 10L15 27h8l-3 11 13-18h-8z" fill="#ffd75a"/>');
+var rows=st.querySelectorAll('article'),main=rows[0],strike=rows[rows.length-1];
+function paint(){[[main,shield],[strike,bolt]].forEach(function(p){var i=p[0]&&p[0].querySelector('img');if(i&&i.getAttribute('src')!==p[1]){i.classList.remove('lion-face-img');i.src=p[1]}})}
+paint();setInterval(paint,2000);
+var mainSw=main.querySelector('button');
+mainSw.addEventListener('click',function(e){if(sw.getAttribute('aria-checked')==='true'){e.stopImmediatePropagation();e.preventDefault();sw.click()}},true);
+})();</script>
 </body>
 </html>
