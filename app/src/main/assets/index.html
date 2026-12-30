@@ -2604,7 +2604,7 @@ function mark(v){on=v;var k=btn.firstElementChild;btn.setAttribute('aria-checked
 btn.onclick=function(){if(!head){pop('لازم تتصل بالحساب أول');return}
 var hd=new Headers(head);hd.set('Content-Type','application/json');
 old(base+'/api/owner/strategy',{method:'POST',headers:hd,body:JSON.stringify({on:!on})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){mark(d.on)}).catch(function(){pop('ما تغيرت الاستراتيجية، أعد الاتصال')})};
-window.fetch=function(u,o){var url=String(u&&u.url||u),i=url.indexOf('/api/');if(i>=0&&o&&o.headers){head=o.headers;base=url.slice(0,i)}
+window.fetch=function(u,o){var url=String(u&&u.url||u),i=url.indexOf('/api/');if(url.indexOf('/api/owner/')>=0&&o&&o.headers){head=o.headers;base=url.slice(0,i)}
 return old.apply(this,arguments).then(function(r){if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){mark(!!d.strike);
 info.textContent=d.strike?(d.way?'الحالي: '+d.way+' • قوة '+d.score+'/100\n':'')+(d.checks||[]).map(function(c){return (c[1]?'✓ ':'✗ ')+c[0]+' '+c[2]}).join('\n'):'';
 if(d.strike&&d.need&&d.need!==shown)pop(d.need);shown=d.need||''}).catch(function(){});return r})};
