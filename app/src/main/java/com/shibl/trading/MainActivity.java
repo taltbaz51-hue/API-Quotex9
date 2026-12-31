@@ -682,7 +682,6 @@ public class MainActivity extends Activity {
         long now = System.currentTimeMillis();
         if (now - lastDiag < 6000) return;
         lastDiag = now;
-        ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("shibl", msg));
         android.widget.Toast.makeText(this, "SHIBL: " + msg, android.widget.Toast.LENGTH_LONG).show();
     }
 
