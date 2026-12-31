@@ -578,7 +578,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
 
       <section id="strategies" class="glossy-card rounded-2xl border border-silver-pure/35 p-5 flex flex-col gap-4">
         <header class="flex items-center justify-between">
-          <div class="flex flex-col gap-0.5"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="strategiesTitle">استراتيجية التداول (واحدة فقط)</h3><p class="font-body text-xs text-lux-muted" data-i18n="strategiesSub">تُضبط وتُسمى من إعدادات الخصوصية للمالك</p></div>
+          <div class="flex flex-col gap-0.5"><h3 class="font-headline text-base font-bold text-silver-bright" data-i18n="strategiesTitle">استراتيجيات التداول</h3><p class="font-body text-xs text-lux-muted" data-i18n="strategiesSub">تُضبط وتُسمى من إعدادات الخصوصية للمالك</p></div>
           <span class="material-symbols-outlined text-gold-bright">auto_awesome</span>
         </header>
         <article class="rounded-xl bg-obsidian-void/90 border border-silver-pure/45 p-4 flex items-center justify-between gap-3">
@@ -717,7 +717,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
       var activeTradeNodeIdx = -1, lionNodeStep = 0;
 
       var I18N = {
-        ar: { brandTitle:'𓃦 شـبـل الـتـداول 𓃦', brandSub:'التحليل الشبكي الكوني', disconnected:'غير متصل', connected:'متصل', serverStatusTitle:'حالة السيرفر الموحد ونوع الحساب', srvLinkLabel:'السيرفر', accModeLabel:'نوع الحساب', accFetchLabel:'مزامنة الحساب', notSyncedShort:'بانتظار السيرفر', syncedShort:'متزامن', reloadLoginBtn:'فتح / تحديث المنصة', extTabBtn:'تبويب مستقل', fullscreenBtn:'تكبير', collapseBtn:'طيّ', heroDesc:'شبكة الكرة الأرضية للتحليلات الكونية — يعمل التنفيذ الفعلي فقط بعد الاتصال الحقيقي بالسيرفر الموحد', lionReady:'بانتظار الاتصال الحقيقي بالسيرفر الموحد', kpiTitle:'العدادات الحية', awaitingServer:'غير مسجل — الأرقام 0.00', profitLabel:'صافي الأرباح', tfStatLabel:'فريم التداول', stakeStatLabel:'مبلغ الصفقة الثابت', selectAccTypeTitle:'اختر نوع الحساب (ديمو أو لايف):', demoAcc:'حساب ديمو (DEMO)', liveAcc:'حساب لايف (LIVE)', navGlobe:'الشبكة', navPlatform:'المنصة', navScanner:'الأزواج', navRisk:'المخاطر', platTitle:'منصة التداول (إدارة السيرفر الموحد)', globeTitle:'شبكة الكرة الأرضية والتحليلات الكونية', globeSub:'مسح الشبكة العالمية ونبض الأسواق المباشر', engineReady:'الشبكة الكونية جاهزة — بانتظار جلب الحساب', entryToneBtn:'نغمة التنفيذ', winToneBtn:'نغمة الربح', scannerTitle:'ملفات الأزواج (عادي وOTC) والفريمات', scannerSub:'يستقبل الإشارات الحقيقية من السيرفر الموحد فقط — لا يوجد تخمين وهمي', stopped:'بانتظار الحساب', scannerIdleMsg:'لن يبدأ البوت أو ينفذ أي صفقة وهمية إلا بعد الاتصال الحقيقي بالسيرفر الموحد وجلب بيانات الحساب', strategiesTitle:'استراتيجية التداول (واحدة فقط)', strategiesSub:'تُضبط وتُسمى من إعدادات الخصوصية للمالك', settingsTitle:'المخاطر الثابتة وإيقاف المسار التلقائي', saveBtn:'حفظ الإعدادات الثابتة', powerSectionTitle:'التحكم بالتشغيل والتحليل', powerStart:'تشغيل شـبـل الـتـداول', powerRunning:'شـبـل الـتـداول يعمل 24/7', botIdleStatus:'مقفول — لن يعمل البوت ولن ينفذ أي صفقة إلا بعد الاتصال الحقيقي بالسيرفر الموحد', testWinBtn:'معاينة حركة وزئير وجه الأسد الحقيقي (بدون تنفيذ صفقة)', logTitle:'سجل الصفقات الحقيقية', logSub:'يسجل الصفقات المنفذة فعلياً بعد جلب الحساب فقط', noTradesMsg:'0 صفقات — لن تُسجل أي صفقة وهمية قبل ربط الحساب', privacyTitle:'إعدادات الخصوصية (للمالك فقط)' },
+        ar: { brandTitle:'𓃦 شـبـل الـتـداول 𓃦', brandSub:'التحليل الشبكي الكوني', disconnected:'غير متصل', connected:'متصل', serverStatusTitle:'حالة السيرفر الموحد ونوع الحساب', srvLinkLabel:'السيرفر', accModeLabel:'نوع الحساب', accFetchLabel:'مزامنة الحساب', notSyncedShort:'بانتظار السيرفر', syncedShort:'متزامن', reloadLoginBtn:'فتح / تحديث المنصة', extTabBtn:'تبويب مستقل', fullscreenBtn:'تكبير', collapseBtn:'طيّ', heroDesc:'شبكة الكرة الأرضية للتحليلات الكونية — يعمل التنفيذ الفعلي فقط بعد الاتصال الحقيقي بالسيرفر الموحد', lionReady:'بانتظار الاتصال الحقيقي بالسيرفر الموحد', kpiTitle:'العدادات الحية', awaitingServer:'غير مسجل — الأرقام 0.00', profitLabel:'صافي الأرباح', tfStatLabel:'فريم التداول', stakeStatLabel:'مبلغ الصفقة الثابت', selectAccTypeTitle:'اختر نوع الحساب (ديمو أو لايف):', demoAcc:'حساب ديمو (DEMO)', liveAcc:'حساب لايف (LIVE)', navGlobe:'الشبكة', navPlatform:'المنصة', navScanner:'الأزواج', navRisk:'المخاطر', platTitle:'منصة التداول (إدارة السيرفر الموحد)', globeTitle:'شبكة الكرة الأرضية والتحليلات الكونية', globeSub:'مسح الشبكة العالمية ونبض الأسواق المباشر', engineReady:'الشبكة الكونية جاهزة — بانتظار جلب الحساب', entryToneBtn:'نغمة التنفيذ', winToneBtn:'نغمة الربح', scannerTitle:'ملفات الأزواج (عادي وOTC) والفريمات', scannerSub:'يستقبل الإشارات الحقيقية من السيرفر الموحد فقط — لا يوجد تخمين وهمي', stopped:'بانتظار الحساب', scannerIdleMsg:'لن يبدأ البوت أو ينفذ أي صفقة وهمية إلا بعد الاتصال الحقيقي بالسيرفر الموحد وجلب بيانات الحساب', strategiesTitle:'استراتيجيات التداول', strategiesSub:'تُضبط وتُسمى من إعدادات الخصوصية للمالك', settingsTitle:'المخاطر الثابتة وإيقاف المسار التلقائي', saveBtn:'حفظ الإعدادات الثابتة', powerSectionTitle:'التحكم بالتشغيل والتحليل', powerStart:'تشغيل شـبـل الـتـداول', powerRunning:'شـبـل الـتـداول يعمل 24/7', botIdleStatus:'مقفول — لن يعمل البوت ولن ينفذ أي صفقة إلا بعد الاتصال الحقيقي بالسيرفر الموحد', testWinBtn:'معاينة حركة وزئير وجه الأسد الحقيقي (بدون تنفيذ صفقة)', logTitle:'سجل الصفقات الحقيقية', logSub:'يسجل الصفقات المنفذة فعلياً بعد جلب الحساب فقط', noTradesMsg:'0 صفقات — لن تُسجل أي صفقة وهمية قبل ربط الحساب', privacyTitle:'إعدادات الخصوصية (للمالك فقط)' },
         en: { brandTitle:'Shibl Trading', brandSub:'Global Quant Grid', disconnected:'Disconnected', connected:'Connected', serverStatusTitle:'Unified Server & Account Mode', srvLinkLabel:'Server', accModeLabel:'Account Type', accFetchLabel:'Account Sync', notSyncedShort:'Awaiting Server', syncedShort:'Synced', reloadLoginBtn:'Open / Reload Platform', extTabBtn:'New Tab', fullscreenBtn:'Expand', collapseBtn:'Collapse', heroDesc:'3D Globe Analytics Network — live execution activates only after unified server sync', lionReady:'Awaiting Unified Server Sync', kpiTitle:'Live Counters', awaitingServer:'Not Synced — $0.00', profitLabel:'Net Profit', tfStatLabel:'Timeframe', stakeStatLabel:'Fixed Stake', selectAccTypeTitle:'Select Account Type (DEMO or LIVE):', demoAcc:'Demo Account (DEMO)', liveAcc:'Live Account (LIVE)', navGlobe:'Globe', navPlatform:'Platform', navScanner:'Pairs', navRisk:'Risk', platTitle:'Trading Platform (Unified Server)', globeTitle:'3D Earth Network & Quant Analytics', globeSub:'Global spherical mesh & live spectrum waves', engineReady:'Globe network ready — awaiting account sync', entryToneBtn:'Execute Tone', winToneBtn:'Win Tone', scannerTitle:'Pair Files (Standard & OTC) & Timeframes', scannerSub:'Uses verified server signals after account sync — zero random guessing', stopped:'Locked (No Account)', scannerIdleMsg:'Bot will not start or execute any trades until verified central server connection', strategiesTitle:'Trading Strategy (Single Slot)', strategiesSub:'Configured from Owner Privacy Settings', settingsTitle:'Fixed Risk & Auto-Stop Targets ($)', saveBtn:'Save Fixed Settings', powerSectionTitle:'Bot Control & Verified Execution', powerStart:'Start Shibl Trading', powerRunning:'Shibl Trading Active 24/7', botIdleStatus:'Locked — Requires verified central server connection and account sync', testWinBtn:'Preview Lion Face Roar (Visual Only — No Trade)', logTitle:'Real Trade Log', logSub:'Logs verified trades only after account sync', noTradesMsg:'0 trades — no fake trades recorded before account sync', privacyTitle:'Owner Privacy Settings (Owner Only)' }
       };
 
@@ -932,6 +932,73 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
       }
       var qx = { pair: '' };
       window.qxState = qx;
+      var SHIBL_LIST = [['shibl', 'شبل الأساسية', 'الترند وكسر السعر والأوردر بلوك مع Waker'], ['waker', 'Waker Block', 'أوردر بلوك + كسر الهيكل + إعادة اختبار + الزخم + RSI'], ['strike', 'Lion Strike X', 'EMA و RSI والدعم والمقاومة وتأكيد الشمعة']];
+      function shiblEl(tag, cls, text, parent) { var e = document.createElement(tag); e.className = cls; e.textContent = text; if (parent) parent.appendChild(e); return e; }
+      async function shiblToggle(name, on) {
+        if (!ownerSession) return notify('لازم تدخل كمالك أول');
+        try { qx.active = (await qxCall('/api/owner/strategy', { name: name, on: on })).active; window.shiblPanel(); } catch (e) { notify('ما تغيرت الاستراتيجية: ' + e.message); }
+      }
+      window.shiblToggle = shiblToggle;
+      function shiblKnob(btn, on) {
+        if (!btn) return; btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        var k = btn.querySelector('span'); if (!k) return;
+        var rtl = document.documentElement.dir === 'rtl';
+        btn.style.justifyContent = 'flex-start'; k.style.transition = 'transform .3s';
+        k.style.transform = on ? 'translateX(' + (rtl ? -24 : 24) + 'px)' : 'none'; k.style.background = on ? '#2ee59d' : '';
+      }
+      function shiblCards() {
+        var st = byId('strategies'), main = st && st.querySelector('article'); if (!main) return null;
+        if (!byId('wakerCard')) {
+          var w = main.cloneNode(true); w.id = 'wakerCard'; w.querySelectorAll('[id]').forEach(function (e) { e.removeAttribute('id'); });
+          w.querySelector('b').textContent = 'Waker Block'; w.querySelector('small').textContent = SHIBL_LIST[1][2];
+          var b = w.querySelector('button'); b.removeAttribute('data-strategy'); b.removeAttribute('onclick'); st.insertBefore(w, main.nextSibling);
+        }
+        var list = [main, byId('wakerCard'), byId('strikeCard')];
+        list.forEach(function (card, i) {
+          if (!card) return; var btn = card.querySelector('button');
+          btn.removeAttribute('onclick'); btn.onclick = function () { shiblToggle(SHIBL_LIST[i][0], (qx.active || []).indexOf(SHIBL_LIST[i][0]) < 0); };
+        });
+        return list;
+      }
+      function shiblTrio() {
+        var chart = byId('qxChart'); if (!chart) return;
+        var box = byId('shiblTrio');
+        if (!box) {
+          box = shiblEl('div', '', '', null); box.id = 'shiblTrio'; chart.parentNode.insertBefore(box, chart.nextSibling);
+          [0, 1, 2].forEach(function (i) {
+            var c = shiblEl('div', 't26', '', box); ['b', 'strong', 'small'].forEach(function (t) { shiblEl(t, '', '', c); });
+            shiblEl('i', '', '', shiblEl('div', 't26bar', '', c));
+            shiblEl('button', '', 'دخول', c).onclick = function () {
+              var t = (qx.trio || [])[i]; if (!t) return notify('لا يوجد زوج بعد');
+              if (!qxTrading) { qx.pick = t.pair; qx.focus = t.pair; }
+              if (window.ShiblHost && window.ShiblHost.full) { window.ShiblHost.full(); window.ShiblHost.switchPair(qxName(t.pair)); }
+            };
+          });
+        }
+        [0, 1, 2].forEach(function (i) {
+          var t = (qx.trio || [])[i], c = box.children[i];
+          c.className = 't26' + (t ? (t.bias === 'CALL' ? ' up' : ' down') : '');
+          c.children[0].textContent = t ? qxName(t.pair) : 'زوج ' + (i + 1);
+          c.children[1].textContent = t ? t.score + '%' : '—';
+          c.children[2].textContent = t ? (t.bias === 'CALL' ? '▲ شراء • ' : '▼ بيع • ') + t.strategy : 'بانتظار التحليل';
+          c.children[3].firstChild.style.width = (t ? t.score : 0) + '%';
+        });
+      }
+      window.shiblPanel = function () {
+        var cards = shiblCards(); shiblTrio(); if (!cards) return;
+        cards.forEach(function (card, i) {
+          if (!card) return;
+          var key = SHIBL_LIST[i][0], on = (qx.active || []).indexOf(key) >= 0;
+          shiblKnob(card.querySelector('button'), on);
+          var res = (qx.panel || []).filter(function (p) { return p.key === key; })[0];
+          var line = card.querySelector('.s26'); if (!line) line = shiblEl('small', 's26 text-xs', '', card.querySelector('small').parentNode);
+          line.textContent = on && res ? (res.way === 'CALL' ? '▲ شراء ' : '▼ بيع ') + res.score + '% • ' + res.rows.map(function (r) { return (r[1] ? '✓ ' : '✗ ') + r[0]; }).join('  ') : '';
+          card.classList.toggle('live26', on);
+        });
+      };
+      setInterval(function () { if (byId('qxChart') && !byId('shiblTrio')) window.shiblPanel(); }, 1000);
+      setTimeout(window.shiblPanel, 1500);
+      setInterval(function () { if (ownerSession && !qx.active) { qx.active = []; qxCall('/api/owner/strategy', {}).then(function (d) { qx.active = d.active; window.shiblPanel(); }).catch(function () { qx.active = null; }); } }, 2000);
       function qxName(pair) { return (qx.names && qx.names[pair]) || pair; }
       function qxClock(sec) { return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
       function qxCard(key, info) {
@@ -990,6 +1057,13 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
             g.fillText(up2 ? '● منطقة شراء' : '● منطقة بيع', 8, ly + (up2 ? -8 : 24));
             if (mk.ok) { var ax = lastCandleX, ay = up2 ? y(c[c.length - 1].low) + 14 : y(c[c.length - 1].high) - 14, d = up2 ? 1 : -1;
               g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax - 14, ay + 22 * d); g.lineTo(ax + 14, ay + 22 * d); g.closePath(); g.fill(); }
+          }
+          var tr = qx.trade;
+          if (tr && tr.entry && String(qx.key).indexOf(tr.pair + '|') === 0) {
+            var buy = tr.dir === 'CALL', tc = buy ? '#00e676' : '#ff3b4e', ey = Math.max(14, Math.min(H - 14, y(tr.entry)));
+            g.strokeStyle = g.fillStyle = tc; g.lineWidth = 2; g.beginPath(); g.moveTo(0, ey); g.lineTo(W - P, ey); g.stroke();
+            g.beginPath(); g.arc(lastCandleX, ey, 9, 0, 7); g.fill();
+            g.font = 'bold 22px sans-serif'; g.fillText((buy ? 'شراء ' : 'بيع ') + tr.entry.toFixed(digits) + ' • ' + tr.strategy + ' • ' + qxName(tr.pair), 8, ey - 8);
           }
           // time left in this candle, next to the live candle
           if (qxOffset !== null) {
@@ -1053,15 +1127,15 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         var res = await qxCall('/api/owner/auto/signal?market=' + encodeURIComponent(activeMarketFile) + '&frame=' + frame + '&pick=' + encodeURIComponent(qx.pick || '') + '&fresh=' + (window.__qxFresh ? 1 : 0));
         window.__qxFresh = false;
         qx.pick = '';
-        var s = res.signal; qx.mark = res.mark; qx.checks = res.checks || []; qx.stamp = res.stamp; qx.way = res.way; qx.sig = res.signal; qx.pairs = res.pairs || []; qx.payouts = res.payouts || {}; qx.closed = res.closed || []; qx.market = activeMarketFile; qx.names = res.names || {}; if (res.focus && res.focus !== qx.shown && window.ShiblHost && window.ShiblHost.switchPair) { qx.shown = res.focus; window.ShiblHost.switchPair(qx.names[res.focus] || res.focus); } qx.focus = res.focus; renderPairChips(); qxList(); if (qx.focus) qxDrawTick();
-        qxCard('Cur', res.focus ? { pair: res.focus, score: res.score, bias: res.bias, payout: (res.payouts || {})[res.focus] } : null); qxCard('Next', res.next); var n3 = byId('qxCount3'); if (n3) n3.textContent = 'عداد الشموع: ' + Math.min(3, (res.missed || 0) + 1) + ' / 3 ثم يبدّل الزوج'; qx.top = res.top || []; qx.score = res.score; qx.bias = res.bias; shiblRenderAnalysis(qx.candles || []);
+        var s = res.signal; qx.mark = res.mark; qx.checks = res.checks || []; qx.stamp = res.stamp; qx.way = res.way; qx.sig = res.signal; qx.pairs = res.pairs || []; qx.payouts = res.payouts || {}; qx.closed = res.closed || []; qx.market = activeMarketFile; qx.names = res.names || {}; qx.trio = res.trio || []; qx.panel = res.panel || []; qx.active = res.active || []; if (window.shiblPanel) window.shiblPanel(); qx.focus = res.focus; renderPairChips(); qxList(); if (qx.focus) qxDrawTick();
+        qxCard('Cur', res.focus ? { pair: res.focus, score: res.score, bias: res.bias, payout: (res.payouts || {})[res.focus] } : null); qxCard('Next', res.next); var n3 = byId('qxCount3'); if (n3) n3.textContent = 'تحليل الأزواج: ' + (res.trio || []).length + ' / 3'; qx.top = res.top || []; qx.score = res.score; qx.bias = res.bias; shiblRenderAnalysis(qx.candles || []);
         if (!s) { setText('scannerAnnouncement', res.error ? 'خطأ سحب البيانات: ' + res.error : res.focus ? 'Waker يراقب ' + qxName(res.focus) + (res.score === null || res.score === undefined ? ' • بانتظار شموع الزوج' : ' • ' + (res.bias === 'CALL' ? '🟢 شراء' : '🔴 هبوط') + ' • الدرجة ' + res.score + '%') + '' : 'بانتظار شموع المنصة…'); return; }
         if (!running || qxTrading || qxLast === s.pair + s.candle_ts) return;
         qxTrading = true; qxLast = s.pair + s.candle_ts; applyServerSignal(s);
         try {
-          var o = await qxCall('/api/owner/auto/order', { pair: s.pair, direction: plannedDirection, amount: stake, duration: frame, score: Number(s.score || 0), account: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: window.__liveConfirmed === true });
+          var o = await qxCall('/api/owner/auto/order', { pair: s.pair, direction: plannedDirection, amount: stake, duration: frame, score: Number(s.score || 0), strategy: s.strategy, account: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: window.__liveConfirmed === true });
           if (o.skipped) { qxTrading = false; qxLast = ''; return; }
-          qxCount += 1; if (window.playEntryTone) window.playEntryTone(); qx.focus = s.pair; qx.trade = { pair: s.pair, name: qxName(s.pair), dir: plannedDirection, start: Date.now(), dur: o.duration, entry: null };
+          qxCount += 1; if (window.playEntryTone) window.playEntryTone(); qx.focus = s.pair; qx.trade = { pair: s.pair, name: qxName(s.pair), dir: plannedDirection, start: Date.now(), dur: o.duration, entry: o.price, strategy: s.strategy_name }; if (window.ShiblHost && window.ShiblHost.switchPair) window.ShiblHost.switchPair(qxName(s.pair)); notify('تم تنفيذ صفقة على استراتيجية ' + s.strategy_name + ' • ' + qxName(s.pair));
           setText('scannerAnnouncement', 'جاري تنفيذ صفقة — لا يمكن التنقل حتى تنتهي مدتها');
           var d = Number((await qxCall('/api/owner/auto/result', { id: o.id, amount: stake, duration: o.duration })).profit);
           if (!d) { qxTrading = false; qx.trade = null; return stop('نتيجة الصفقة غير مؤكدة (أو تعادل)، راجع سجل Quotex'); }
@@ -1497,7 +1571,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         var tb = byId('tradeNodeBadge'); if (tb) { tb.textContent = plannedPair + ' • ' + dirLabel(plannedDirection); tb.classList.remove('hidden'); }
         setText('activePairLabel', plannedPair + ' • ' + activeTimeframeMins + 'M');
         setText('botOpportunityScore', plannedPair + ' • ' + dirLabel(plannedDirection) + ' • ' + Number(sig.score || 0) + '%');
-        setText('scannerAnnouncement', 'إشارة Waker: ' + plannedPair + ' • ' + dirLabel(plannedDirection) + ' • ' + Number(sig.score || 0) + '%');
+        setText('scannerAnnouncement', 'إشارة ' + (sig.strategy_name || '') + ': ' + plannedPair + ' • ' + dirLabel(plannedDirection) + ' • ' + Number(sig.score || 0) + '%');
         renderPairChips(); qxList();
       }
 
@@ -2526,7 +2600,7 @@ return res;});};
 #shiblTestLion{position:fixed;left:6px;bottom:6px;z-index:99999;font-size:10px;padding:2px 8px;border-radius:8px;border:1px solid #fff;background:linear-gradient(#f4f6fa,#aab4c6);color:#111}</style>
 <button id="shiblTestLion" onclick="try{window.ShiblHost.win()}catch(e){}">تجربة الأسد</button>
 <script>(function(){var cur='',old=window.fetch;window.fetch=function(u){var url=String(u&&u.url||u);return old.apply(this,arguments).then(function(r){
-if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){if(d.focus&&d.focus!==cur){cur=d.focus;try{window.ShiblHost.switchPair((d.names||{})[cur]||cur)}catch(e){}}}).catch(function(){});
+if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){if(false){try{window.ShiblHost.switchPair((d.names||{})[cur]||cur)}catch(e){}}}).catch(function(){});
 return r;});};})();</script>
 <style>#shiblTestLion{display:none}</style>
 <style>#mainNavDock,#shiblTestLion{display:none!important}
@@ -2600,12 +2674,12 @@ var sw=row.querySelector('button');sw.id='strikeSwitch';sw.removeAttribute('data
 card.appendChild(row);card.appendChild(document.createElement('div'));st.appendChild(card);
 var btn=sw,info=card.lastChild,need=document.getElementById('strikeNeed'),on=false,head=null,base='',shown='',old=window.fetch,timer;
 function pop(t){need.textContent='🦁 '+t;need.style.display='block';clearTimeout(timer);timer=setTimeout(function(){need.style.display='none'},4000)}
-function mark(v){on=v;var k=btn.firstElementChild;btn.setAttribute('aria-checked',v);k.style.transform=v?'translateX(-24px)':'none';if(document.dir!=='rtl'&&document.documentElement.dir!=='rtl')k.style.transform=v?'translateX(24px)':'none';k.style.background=v?'#2ee59d':'';art.style.opacity=v?'.4':''}
+function mark(v){on=v;var k=btn.firstElementChild;btn.setAttribute('aria-checked',v);k.style.transform=v?'translateX(-24px)':'none';if(document.dir!=='rtl'&&document.documentElement.dir!=='rtl')k.style.transform=v?'translateX(24px)':'none';k.style.background=v?'#2ee59d':''}
 btn.onclick=function(){if(!head){pop('لازم تتصل بالحساب أول');return}
 var hd=new Headers(head);hd.set('Content-Type','application/json');
 old(base+'/api/owner/strategy',{method:'POST',headers:hd,body:JSON.stringify({on:!on})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){mark(d.on)}).catch(function(){pop('ما تغيرت الاستراتيجية، أعد الاتصال')})};
 window.fetch=function(u,o){var url=String(u&&u.url||u),i=url.indexOf('/api/');if(url.indexOf('/api/owner/')>=0&&o&&o.headers){head=o.headers;base=url.slice(0,i)}
-return old.apply(this,arguments).then(function(r){if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){mark(!!d.strike);
+return old.apply(this,arguments).then(function(r){if(r.ok&&url.indexOf('/api/owner/auto/signal')>=0)r.clone().json().then(function(d){mark((d.active||[]).indexOf('strike')>=0);
 info.textContent=d.strike?(d.way?'الحالي: '+d.way+' • قوة '+d.score+'/100\n':'')+(d.checks||[]).map(function(c){return (c[1]?'✓ ':'✗ ')+c[0]+' '+c[2]}).join('\n'):'';
 if(d.strike&&d.need&&d.need!==shown)pop(d.need);shown=d.need||''}).catch(function(){});return r})};
 })();</script>
@@ -2631,8 +2705,27 @@ var bolt=art('<circle cx="24" cy="24" r="17" fill="none" stroke="#d4af37" stroke
 var rows=st.querySelectorAll('article'),main=rows[0],strike=rows[rows.length-1];
 function paint(){[[main,shield],[strike,bolt]].forEach(function(p){var i=p[0]&&p[0].querySelector('img');if(i&&i.getAttribute('src')!==p[1]){i.classList.remove('lion-face-img');i.src=p[1]}})}
 paint();setInterval(paint,2000);
-var mainSw=main.querySelector('button');
-mainSw.addEventListener('click',function(e){if(sw.getAttribute('aria-checked')==='true'){e.stopImmediatePropagation();e.preventDefault();sw.click()}},true);
 })();</script>
+<style id="shibl-v25">
+#settings{zoom:.8}
+#shiblLine24,#shiblLine24.run{height:2px!important;box-shadow:none!important}
+</style>
+<style id="shibl-v26">
+#inBotPlatformBox{height:auto!important;min-height:0!important;flex:none!important}
+#inBotPlatformBox #qxPanel{position:static!important}
+#tradingPlatformSection{min-height:0!important;height:auto!important;padding-bottom:4px!important;margin-bottom:0!important}
+#tradingPlatformSection #globeStage{margin-top:0!important}
+#globeStage::after{content:"";position:absolute;top:0;bottom:0;width:30%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(46,229,157,.2),transparent);animation:v26sweep 2.4s linear infinite}
+#globeStage{position:relative;overflow:hidden}
+#shiblTrio{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:100%}
+.t26{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:5px 3px;border:1px solid #c0c8d6;border-radius:10px;color:#e8edf5;text-align:center}
+.t26 b{font-size:10px;max-width:100%;overflow:hidden;white-space:nowrap}.t26 strong{font-size:17px}.t26 small{font-size:8px}
+.t26.up{border-color:#00e676}.t26.up strong{color:#00e676}.t26.down{border-color:#ff3b4e}.t26.down strong{color:#ff6b78}
+.t26bar{width:90%;height:3px;background:#222a35;border-radius:2px}.t26bar i{display:block;height:100%;width:0;background:currentColor;transition:width .8s}
+.t26 button{font-size:9px;padding:1px 12px}
+.t26::after,#strategies article.live26::after,#shiblChecks div::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:35%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(212,175,55,.25),transparent);animation:v26sweep 2s linear infinite}
+#strategies article.live26,#shiblChecks div{position:relative;overflow:hidden}
+@keyframes v26sweep{from{left:-40%}to{left:110%}}
+</style>
 </body>
 </html>

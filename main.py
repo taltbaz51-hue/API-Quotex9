@@ -1228,7 +1228,7 @@ _focus = {"key": None, "pair": None, "last": None, "missed": 0}
 
 
 _ENTRY_WINDOW = 15  # seconds after a candle opens: full-frame entry
-_MIN_SCORE = 70
+_MIN_SCORE = 75
 _MIN_LEFT = 20  # no entry in the last seconds of a candle
 _MIN_DURATION = 30  # shortest late entry (OTC only), seconds
 
@@ -1338,6 +1338,43 @@ def _total(candles, direction, waker):
 _last_checks = {}
 
 
+_NAMES = {"shibl": "شبل الأساسية", "waker": "Waker Block", "strike": "Lion Strike X"}
+
+
+def _active():
+    """Enabled strategies. Each one judges on its own; they are never mixed."""
+    try:
+        text = _data_file("strategies25.txt").read_text()
+    except OSError:
+        return ["shibl"]
+    return [k for k in text.split(",") if k in _NAMES]
+
+
+def _evaluate(key, pair, frame, candles):
+    """One strategy on one pair: {'way','score','rows','ok'} or None."""
+    try:
+        if key == "waker":
+            found = waker_block.analyze(candles[-120:])
+        elif key == "strike":
+            found = _strike(candles)
+            return found
+        else:
+            higher = _bridge_market_cache.get((pair, 300)) if frame < 300 else None
+            sig = analyze_waker_block(pair, frame, candles, higher_timeframe_candles=higher["candles"] if higher else None)
+            way = str(sig.get("bias")).upper()
+            score = _total(candles, way, sig.get("score"))
+            found = {"way": way, "score": score,
+                     "rows": [["Waker", float(sig.get("score") or 0) >= 70, f'{sig.get("score")}%']] + [c[:3] for c in _strategies(candles, way)]}
+        return {**found, "ok": found["score"] >= _MIN_SCORE} if found else None
+    except (ValueError, TypeError, KeyError, ZeroDivisionError):
+        return None
+
+
+def _in_time(elapsed, frame, score):
+    """Candle start; mid-candle only for a rare, exceptional score."""
+    return elapsed <= _ENTRY_WINDOW + 3 or (score >= 90 and elapsed <= frame * 0.5 and frame - elapsed >= _MIN_LEFT)
+
+
 def _data_file(name):
     folder = Path(os.getenv("SHIBL_DATA_DIR", "./data"))
     folder.mkdir(parents=True, exist_ok=True)
@@ -1423,18 +1460,13 @@ def _filters(pair, frame, direction):
 _strike_used = {}
 
 
-def _strike_on():
-    try:
-        return _data_file("strategy.txt").read_text() == "strike"
-    except OSError:
-        return False
-
-
 @app.post("/api/owner/strategy", dependencies=[Depends(require_admin)])
 async def owner_strategy(data: dict):
-    if "on" in data:
-        _data_file("strategy.txt").write_text("strike" if data["on"] else "")
-    return {"on": _strike_on()}
+    on = set(_active())
+    if data.get("name") in _NAMES:
+        on = on | {data["name"]} if data.get("on") else on - {data["name"]}
+        _data_file("strategies25.txt").write_text(",".join(k for k in _NAMES if k in on))
+    return {"active": [k for k in _NAMES if k in on]}
 
 
 def _ema(values, n):
@@ -1484,163 +1516,92 @@ def _strike(candles):
 
 @app.get("/api/owner/auto/signal", dependencies=[Depends(require_admin)])
 async def owner_auto_signal(market: str = "OTC", frame: int = 60, pick: str = "", fresh: int = 0):
-    """Watch one pair; move to the next after 3 closed candles without a setup."""
+    """Analyse the 3 strongest pairs on the chosen frame, each strategy on its own."""
     import time
     market = market.upper()
     _want.update(market=market, frame=frame)
     if _focus["key"] != (market, frame):
-        _focus.update(key=(market, frame), pair=None, last=None, missed=0)
+        _focus.update(key=(market, frame), pair=None, trio=[])
     pairs = _open_pairs.get(market, [])
     now = time.time() + await _clock_offset()
-    if _focus.get("pair") not in pairs:
-        _focus.update(pair=pairs[0] if pairs else None, last=None, missed=0, since=now)
-    if fresh:  # a new run starts on the best-paying open pair
-        _focus.update(pair=None, traded=False)
-    if pick in pairs:
-        _focus.update(pair=pick, last=None, missed=0, since=now)
-    if pairs and _focus["pair"] not in pairs:
-        _focus.update(pair=pairs[0], last=None, missed=0, since=now)
-    pair, signal, score = _focus["pair"], None, None
+    active = _active()
 
-    def scout(skip):
-        """Best-scoring other pair from the candles already loaded."""
-        ranked = []
-        for other in pairs:
-            item = _bridge_market_cache.get((other, frame))
-            if other == skip or not item or item.get("market") != market or not 0 <= now - item["latest_closed_at"] < frame:
-                continue
-            try:
-                found = analyze_waker_block(other, frame, item["candles"])
-            except (ValueError, TypeError):
-                continue
-            ranked.append((found.get("score", 0), _payouts.get(other) or 0, other, found.get("bias")))
-        _focus["ranked"] = sorted(ranked, key=lambda r: r[:2], reverse=True)[:6]
-        return max(ranked, key=lambda r: r[:2]) if ranked else None
+    async def judge(pair):
+        item = _bridge_market_cache.get((pair, frame))
+        if not item or item.get("market") != market or not -5 <= now - item["latest_closed_at"] < frame:
+            return None
+        results = {k: _evaluate(k, pair, frame, item["candles"]) for k in active}
+        results = {k: v for k, v in results.items() if v}
+        if not results:
+            return None
+        best = max(results, key=lambda k: (results[k]["ok"], results[k]["score"]))
+        return {"pair": pair, "item": item, "results": results, "best": best,
+                "score": results[best]["score"], "way": results[best]["way"],
+                "ok": results[best]["ok"], "payout": _payouts.get(pair) or 0}
 
-    # 3 candles without a trade: go where the second engine points
-    if pairs and now - _focus.get("since", now) >= 3 * frame and _busy.get(pair, 0) <= time.time():
-        ahead = scout(pair)
-        pair = ahead[2] if ahead else pairs[(pairs.index(pair) + 1) % len(pairs)] if pair in pairs else pairs[0]
-        _focus.update(pair=pair, since=now)
-    def analyse(symbol):
-        item = _bridge_market_cache.get((symbol, frame))
-        if not item or item.get("market") != market:
-            return None, None
-        age = now - item["latest_closed_at"]
-        higher = _bridge_market_cache.get((symbol, 300)) if frame < 300 else None
-        try:
-            sig = analyze_waker_block(symbol, frame, item["candles"], higher_timeframe_candles=higher["candles"] if higher else None)
-        except (ValueError, TypeError):
-            return None, age
-        return {**sig, "pair": symbol, "candle_ts": item["latest_closed_at"], "age": age}, age
+    # refresh the pairs already being watched so they are ready at the candle open
+    if connection_status()["connected"]:
+        for pair in _focus.get("trio", []):
+            item = _bridge_market_cache.get((pair, frame))
+            if pair in pairs and (not item or now - item["latest_closed_at"] >= frame):
+                try:
+                    await asyncio.wait_for(_feed_pair(pair, market, frame), 8)
+                except Exception as exc:
+                    _feeder["last_error"] = type(exc).__name__
+    ranked = [r for r in [await judge(p) for p in pairs] if r]
+    ranked.sort(key=lambda r: (r["ok"], r["score"], r["payout"]), reverse=True)
+    trio = ranked[:3]
+    _focus["trio"] = [r["pair"] for r in trio]
 
-    sig, age = analyse(pair)
-    # Switch immediately when another eligible pair has a materially stronger setup.
-    if False:  # no early pair switching
-        ahead = scout(pair)
-        current_score = float(sig.get("score", 0) or 0) if sig else 0
-        if ahead and ahead[0] >= 75 and ahead[0] >= current_score + 5:
-            pair = ahead[2]
-            _focus.update(pair=pair, since=now, missed=0)
-            sig, age = analyse(pair)
-    if pair and (age is None or age >= frame) and connection_status()["connected"]:
-        try:
-            await asyncio.wait_for(_feed_pair(pair, market, frame), 8)
-        except Exception as exc:
-            _feeder["last_error"] = type(exc).__name__
-        sig, age = analyse(pair)
-    live_sig = None
-    forming = await live_candle(pair, frame) if sig and -5 <= age < frame else None
-    if forming:
-        rows = _bridge_market_cache[(pair, frame)]["candles"] + [forming]
-        try:
-            live_sig = analyze_waker_block(pair, frame, rows)
-        except (ValueError, TypeError):
-            live_sig = None
-    if sig and -5 <= age < frame:
-        if live_sig:
-            sig = {**sig, **live_sig, "candle_ts": sig["candle_ts"], "age": age}
-        score = sig.get("score", 0)
-        good = _total(_bridge_market_cache[(pair, frame)]["candles"], sig.get("bias"), score) >= _MIN_SCORE
-        # wait for the pullback once; if it did not come and the next candle still qualifies, enter
-        waited = _focus.get("waited")
-        wait = False and sig.get("entryType") == "WICK" and not (waited and waited[0] == pair and sig["candle_ts"] - waited[1] == frame)
-        if good and wait:
-            _focus["waited"] = (pair, sig["candle_ts"])
-        ready = good and not wait and age <= _ENTRY_WINDOW
-        if good and wait and frame - age >= _MIN_DURATION:
-            ready = await _in_wick(pair, frame, sig, now)
-        if good and live_sig and frame - age >= _MIN_LEFT:
-            ready = True  # strong on the live candle: enter now, even mid-candle
-        if ready and good:
-            signal = sig
-    ahead = scout(_focus["pair"])
-    mark, item = None, _bridge_market_cache.get((_focus["pair"], frame))
-    if item and sig and float(score or 0) >= _MIN_SCORE:
-        level = _zone(item["candles"], sig.get("bias"))
-        ok = _total(item["candles"], sig.get("bias"), score) >= _MIN_SCORE
-        if level is not None:
-            mark = {"pair": _focus["pair"], "dir": str(sig.get("bias")).upper(), "level": level, "ok": ok}
-    checks = []
-    if item and sig and len(item["candles"]) >= 30:
-        way = str(sig.get("bias")).upper()
-        value = float(score or 0)
-        payout = _payouts.get(_focus["pair"]) or 0
-        live = forming if _focus["pair"] == pair else None
-        checks = [["Waker", value >= _MIN_SCORE, f"{value:g}%"]] + [c[:3] for c in _strategies(item["candles"], way)]
-        checks.append(["الشمعة الحية", bool(live) and (live["close"] - live["open"]) * (1 if way == "CALL" else -1) > 0, ""])
-        checks.append(["ربح الزوج", payout >= _MIN_PAYOUT, f"{payout}%"])
-    if checks:
-        total = _total(item["candles"], way, value)
-        checks.append(["المجموع", total >= _MIN_SCORE, f"{total}/100"])
-    if checks:
-        extra = _filters(_focus["pair"], frame, way)
-        checks.extend(extra)
-        if not all(row[1] for row in extra):
-            signal = None
-        _last_checks[_focus["pair"]] = {row[0]: bool(row[1]) for row in checks}
+    hit = None
+    for r in trio:
+        elapsed = now - r["item"]["latest_closed_at"]
+        if r["ok"] and _busy.get(r["pair"], 0) <= time.time() and _in_time(elapsed, frame, r["score"]):
+            hit = r
+            break
+    shown = hit or next((r for r in trio if r["pair"] == pick), None) or (trio[0] if trio else None)
+    focus = shown["pair"] if shown else (pairs[0] if pairs else None)
+    _focus["pair"] = focus
+
     stopped = await _guard()
+    need = stopped or ("" if active else "فعّل استراتيجية واحدة على الأقل")
+    signal = None
+    if hit and not stopped:
+        signal = {"pair": hit["pair"], "bias": hit["way"], "direction": hit["way"], "score": hit["score"],
+                  "candle_ts": hit["item"]["latest_closed_at"], "strategy": hit["best"],
+                  "strategy_name": _NAMES[hit["best"]]}
+    checks, mark, panel = [], None, []
+    if shown:
+        checks = [[f"{_NAMES[k]} {v['score']}%", v["ok"], v["way"]] for k, v in shown["results"].items()]
+        panel = [{"key": k, "name": _NAMES[k], **v} for k, v in shown["results"].items()]
+        level = _zone(shown["item"]["candles"], shown["way"])
+        if level is not None:
+            mark = {"pair": focus, "dir": shown["way"], "level": level, "ok": shown["ok"]}
+        _last_checks[focus] = {row[0]: bool(row[1]) for row in shown["results"][shown["best"]]["rows"]}
     if stopped:
-        signal = None
         checks.insert(0, ["الحماية", False, stopped])
-    need = ""
-    if _strike_on():
-        found = _strike(item["candles"]) if item and frame == 60 else None
-        signal, checks, score = None, [], 0
-        if frame != 60:
-            need = "لازم تختار فريم الدقيقة 1M"
-        elif not found:
-            need = "بانتظار شموع كافية للتحليل"
-        else:
-            score, checks = found["score"], list(found["rows"])
-            if found["ok"] and sig and age < frame:
-                signal = {**sig, "bias": found["way"].lower() if str(sig.get("bias", "")).islower() else found["way"], "direction": found["way"], "score": score}
-                sig = signal
-        if stopped:
-            signal = None
-            need = stopped
-            checks.insert(0, ["الحماية", False, stopped])
-    stamp = f'{_focus["pair"]}|{item["latest_closed_at"] if item else 0}'
-    return {"need": need, "strike": _strike_on(), "checks": checks, "stamp": stamp, "way": str(sig.get("bias")).upper() if sig else "", "mark": mark, "top": [[r[2], r[0], r[3]] for r in _focus.get("ranked", [])],
-            "next": {"pair": ahead[2], "score": ahead[0], "payout": ahead[1], "bias": ahead[3]} if ahead else None,
-            "signal": signal, "focus": _focus["pair"], "score": score, "bias": sig.get("bias") if sig else None,
-            "missed": min(2, int((now - _focus.get("since", now)) // frame)),
-            "payouts": {p: _payouts.get(p) for p in pairs},
-            "names": {p: _names.get(p) for p in pairs},
+    cards = [{"pair": r["pair"], "score": r["score"], "bias": r["way"], "payout": r["payout"],
+              "strategy": _NAMES[r["best"]]} for r in trio]
+    return {"active": active, "panel": panel, "trio": cards, "need": need, "checks": checks,
+            "stamp": f'{focus}|{shown["item"]["latest_closed_at"] if shown else 0}',
+            "way": shown["way"] if shown else "", "mark": mark, "top": [],
+            "next": cards[1] if len(cards) > 1 else None, "signal": signal, "focus": focus,
+            "score": shown["score"] if shown else None, "bias": shown["way"] if shown else None,
+            "payouts": {p: _payouts.get(p) for p in pairs}, "names": {p: _names.get(p) for p in pairs},
             "pairs": pairs, "scanned": len(pairs), "error": _feeder["last_error"]}
 
 
 @app.post("/api/owner/auto/result", dependencies=[Depends(require_admin)])
 async def owner_auto_result(data: dict):
     try:
-        wait = max(int(data.get("duration", 60)), 180 if _strike_on() else 0) + 120
+        wait = int(data.get("duration", 60)) + 120
         profit = await check_result({"id": data.get("id"), "amount": data.get("amount")}, timeout=wait)
         _log_trade({"event": "result", "id": data.get("id"), "profit": profit})
         if profit:
             _day_state(lambda s: s.update(row=s["row"] + 1 if profit < 0 else 0))
         lost = _order_pairs.pop(data.get("id"), None)
         if lost and profit < 0:
-            pass  # keep the pair until its 3 candles end
+            _block(lost, 900)  # drop the losing pair, another one takes its place
         return {"profit": profit}
     except Exception as exc:
         raise HTTPException(502, f"تعذر معرفة نتيجة الصفقة: {type(exc).__name__}")
@@ -1659,50 +1620,33 @@ async def owner_auto_order(order: dict):
         if frame not in ALLOWED_PERIODS:
             raise ValueError("فريم التداول غير مدعوم")
         pair = normalize_symbol(order.get("pair"))
-        if pair != _focus["pair"]:
-            return {"ok": False, "skipped": True}  # not the pair that was analysed
+        if pair not in _focus.get("trio", []):
+            return {"ok": False, "skipped": True}  # not one of the analysed pairs
         category = "OTC" if pair.endswith("_otc") else "STANDARD"
         if not any(_tradable(a) and normalize_symbol(a["symbol"]) == pair for a in await get_assets(category)):
             return {"ok": False, "skipped": True}  # pair is closed
         if _busy.get(pair, 0) > time.time():
             return {"ok": False, "skipped": True}  # never two open trades on one pair
         cached = _bridge_market_cache.get((pair, frame))
-        strike = _strike_on()
-        if strike:
-            found = _strike(cached["candles"]) if cached and frame == 60 else None
-            if not found or not found["ok"] or found["way"] != str(order.get("direction", "")).upper():
-                return {"ok": False, "skipped": True}
-            if _strike_used.get(pair) == cached["latest_closed_at"]:
-                return {"ok": False, "skipped": True}  # one entry per candle
-        if not strike and (not cached or _total(cached["candles"], order.get("direction"), order.get("score")) < _MIN_SCORE):
-            return {"ok": False, "skipped": True}  # total below 70, no entry
+        key = order.get("strategy")
+        way = str(order.get("direction", "")).upper()
+        if not cached or key not in _active():
+            return {"ok": False, "skipped": True}
+        found = _evaluate(key, pair, frame, cached["candles"])
+        if not found or not found["ok"] or found["way"] != way:
+            return {"ok": False, "skipped": True}
+        if _strike_used.get(pair) == cached["latest_closed_at"]:
+            return {"ok": False, "skipped": True}  # one entry per candle
         if await _guard():
             return {"ok": False, "skipped": True}  # daily protection
-        way = str(order.get("direction", "")).upper()
-        if not all(row[1] for row in _filters(pair, frame, way)):
-            return {"ok": False, "skipped": True}  # weak or against the higher trend
-        forming = None if strike else await live_candle(pair, frame)
-        if not strike and (not forming or (forming["close"] - forming["open"]) * (1 if way == "CALL" else -1) <= 0):
-            return {"ok": False, "skipped": True}  # live candle is against the signal
         before = (await get_account())["balance"]
         elapsed = (time.time() + await _clock_offset()) % frame
-        otc = str(order.get("pair", "")).lower().endswith("_otc")
-        late = elapsed > _ENTRY_WINDOW + 3
-        score = float(order.get("score", 0) or 0)
-        if not strike and late and frame - elapsed < _MIN_LEFT - 3 and score < 95:
-            return {"ok": False, "skipped": True}  # only exceptional >=95% setups may enter late
-        if frame in (60, 120):
-            # Strict fixed expiry for 1M and 2M. Only a rare, exceptional signal
-            # (>= 95%) may align expiry with the remaining candle when it is shorter.
-            remaining = max(1, int(__import__("math").ceil(frame - elapsed)))
-            duration = remaining if score >= 95 and remaining < frame else frame
-        else:
-            # Longer analysis frames use the remaining time in the current candle,
-            # clamped to Quotex's supported expiry range.
-            duration = max(5, min(frame, int(__import__("math").ceil(frame - elapsed))))
-        if strike:
-            duration = 120 if found["score"] >= 90 else 180
-            _strike_used[pair] = cached["latest_closed_at"]
+        if not _in_time(elapsed, frame, found["score"]):
+            return {"ok": False, "skipped": True}  # too late in this candle
+        forming = await live_candle(pair, frame)
+        price = forming["close"] if forming else cached["candles"][-1]["close"]
+        duration = frame  # exactly the frame the owner picked
+        _strike_used[pair] = cached["latest_closed_at"]
         print("ORDER SENT:", order.get("pair"), order.get("direction"), duration, flush=True)
         try:
             info = await place_order(order.get("pair"), order.get("direction"), order.get("amount"), duration)
@@ -1712,13 +1656,12 @@ async def owner_auto_order(order: dict):
             if (await get_account())["balance"] < before - float(order.get("amount")) / 2:
                 raise  # money left the account: the trade may be open, so stop and check
             return {"ok": False, "skipped": True}  # keep running on another pair
-        _focus["since"] = time.time() + await _clock_offset()  # stay: 3 new candles
         _busy[pair] = time.time() + duration
         _day_state(lambda s: s.update(trades=s["trades"] + 1))
         _log_trade({"event": "order", "id": info.get("id"), "account": mode, "pair": pair, "direction": order.get("direction"),
-                    "amount": order.get("amount"), "duration": duration, "score": order.get("score"), "checks": _last_checks.get(pair)})
+                    "amount": order.get("amount"), "duration": duration, "score": order.get("score"), "strategy": key, "checks": _last_checks.get(pair)})
         _order_pairs[info.get("id")] = pair
-        return {"ok": True, "before": before, "id": info.get("id"), "duration": duration}
+        return {"ok": True, "before": before, "id": info.get("id"), "duration": duration, "price": price}
     except Exception as exc:
         print("ORDER ERROR:", repr(exc), flush=True)
         raise HTTPException(502, str(exc))
@@ -1795,6 +1738,7 @@ async def disconnect():
 # WAKER BLOCK ANALYSIS + CLOSED-TRADE LEARNING
 # ==================================================
 from waker_engine import analyze_waker_block, WAKER_CONFIG
+import waker_block
 
 class AnalyzeRequest(BaseModel):
     pair: str
