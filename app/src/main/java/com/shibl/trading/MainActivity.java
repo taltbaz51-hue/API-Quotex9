@@ -305,7 +305,7 @@ public class MainActivity extends Activity {
         public void v16(final String json) { runOnUiThread(() -> shiblHud(json)); }
 
         @JavascriptInterface
-        public void intro() { runOnUiThread(() -> lionIntro()); }
+        public void intro() { /* v27: no second splash */ }
 
         @JavascriptInterface
         public void win() { runOnUiThread(() -> lionWin()); }

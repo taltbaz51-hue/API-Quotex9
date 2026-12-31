@@ -961,18 +961,14 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         return list;
       }
       function shiblTrio() {
-        var chart = byId('qxChart'); if (!chart) return;
+        var old = byId('qxCurName'); if (!old) return; var grid = old.parentNode.parentNode;
         var box = byId('shiblTrio');
         if (!box) {
-          box = shiblEl('div', '', '', null); box.id = 'shiblTrio'; chart.parentNode.insertBefore(box, chart.nextSibling);
+          box = shiblEl('div', '', '', null); box.id = 'shiblTrio'; grid.parentNode.insertBefore(box, grid); grid.style.display = 'none';
           [0, 1, 2].forEach(function (i) {
             var c = shiblEl('div', 't26', '', box); ['b', 'strong', 'small'].forEach(function (t) { shiblEl(t, '', '', c); });
             shiblEl('i', '', '', shiblEl('div', 't26bar', '', c));
-            shiblEl('button', '', 'دخول', c).onclick = function () {
-              var t = (qx.trio || [])[i]; if (!t) return notify('لا يوجد زوج بعد');
-              if (!qxTrading) { qx.pick = t.pair; qx.focus = t.pair; }
-              if (window.ShiblHost && window.ShiblHost.full) { window.ShiblHost.full(); window.ShiblHost.switchPair(qxName(t.pair)); }
-            };
+            c.onclick = function () { var t = (qx.trio || [])[i]; if (t && !qxTrading) { qx.pick = t.pair; qx.focus = t.pair; qxDrawTick(); } };
           });
         }
         [0, 1, 2].forEach(function (i) {
@@ -996,7 +992,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           card.classList.toggle('live26', on);
         });
       };
-      setInterval(function () { if (byId('qxChart') && !byId('shiblTrio')) window.shiblPanel(); }, 1000);
+      setInterval(function () { if (!byId('shiblTrio')) window.shiblPanel(); var cv = byId('qxChart'); if (cv) cv.classList.toggle('empty27', !(qx.candles && qx.candles.length)); }, 1000);
       setTimeout(window.shiblPanel, 1500);
       setInterval(function () { if (ownerSession && !qx.active) { qx.active = []; qxCall('/api/owner/strategy', {}).then(function (d) { qx.active = d.active; window.shiblPanel(); }).catch(function () { qx.active = null; }); } }, 2000);
       function qxName(pair) { return (qx.names && qx.names[pair]) || pair; }
@@ -2704,7 +2700,7 @@ var shield=art('<path d="M24 6l15 6v11c0 10-7 16-15 19-8-3-15-9-15-19V12z" fill=
 var bolt=art('<circle cx="24" cy="24" r="17" fill="none" stroke="#d4af37" stroke-width="2"/><path d="M24 2v9M24 37v9M2 24h9M37 24h9" stroke="#d4af37" stroke-width="2"/><path d="M27 10L15 27h8l-3 11 13-18h-8z" fill="#ffd75a"/>');
 var rows=st.querySelectorAll('article'),main=rows[0],strike=rows[rows.length-1];
 function paint(){[[main,shield],[strike,bolt]].forEach(function(p){var i=p[0]&&p[0].querySelector('img');if(i&&i.getAttribute('src')!==p[1]){i.classList.remove('lion-face-img');i.src=p[1]}})}
-paint();setInterval(paint,2000);
+
 })();</script>
 <style id="shibl-v25">
 #settings{zoom:.8}
@@ -2727,5 +2723,23 @@ paint();setInterval(paint,2000);
 #strategies article.live26,#shiblChecks div{position:relative;overflow:hidden}
 @keyframes v26sweep{from{left:-40%}to{left:110%}}
 </style>
+<style id="shibl-v27">
+#qxEnter{display:none!important}
+#tradingPlatformSection #shiblTrio{display:none}
+html body #qxChart.empty27{height:60px!important;min-height:60px!important;flex-basis:60px!important}
+#preTradeBanner #shiblTrio{gap:6px}
+#shiblTrio .t26{cursor:pointer;padding:9px 3px;background:linear-gradient(#171c25,#05070a)}
+#shiblTrio .t26.up{background:linear-gradient(#0c3b25,#04120b);box-shadow:0 0 9px #00e67688}
+#shiblTrio .t26.down{background:linear-gradient(#45121a,#130407);box-shadow:0 0 9px #ff3b4e88}
+#strategies button[aria-checked="false"]{background:#000!important;border-color:#333!important}
+#strategies button[aria-checked="false"] span{background:#4a4f58!important}
+#preTradeBanner .qx-row{zoom:.75;margin-top:-5px!important;margin-bottom:-5px!important}
+#shiblAppRoot section,#shiblTrio .t26,#qxChart{animation:flash27 .9s ease-in-out 3.3s 3}
+@keyframes flash27{50%{box-shadow:0 0 22px 4px #eef3ff,inset 0 0 14px #c0c8d6;filter:brightness(1.35)}}
+</style>
+<script>(function(){var I=["<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><defs><radialGradient id='g'><stop offset='0' stop-color='#2a3346'/><stop offset='1' stop-color='#05070a'/></radialGradient></defs><rect width='48' height='48' rx='10' fill='url(#g)'/><path d='M9 24v17' stroke='#ff3b4e'/><rect x='6' y='28' width='6' height='9' rx='1' fill='#ff3b4e'/><path d='M18 18v19' stroke='#00e676'/><rect x='15' y='22' width='6' height='11' rx='1' fill='#00e676'/><path d='M27 13v18' stroke='#00e676'/><rect x='24' y='17' width='6' height='10' rx='1' fill='#00e676'/><path d='M36 5v21' stroke='#00e676'/><rect x='33' y='9' width='6' height='13' rx='1' fill='#00e676'/><path d='M4 40L44 8' stroke='#ffd45a' stroke-width='2' fill='none'/></svg>", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><defs><radialGradient id='g'><stop offset='0' stop-color='#2a3346'/><stop offset='1' stop-color='#05070a'/></radialGradient></defs><rect width='48' height='48' rx='10' fill='url(#g)'/><rect x='4' y='28' width='40' height='9' fill='#ffd45a' opacity='.3' stroke='#ffd45a'/><path d='M11 18v20' stroke='#ff3b4e'/><rect x='8' y='22' width='6' height='12' rx='1' fill='#ff3b4e'/><path d='M22 7v25' stroke='#00e676'/><rect x='19' y='11' width='6' height='17' rx='1' fill='#00e676'/><path d='M34 16v18' stroke='#ff3b4e'/><rect x='31' y='20' width='6' height='10' rx='1' fill='#ff3b4e'/><path d='M4 14h40' stroke='#fff' stroke-dasharray='3 3'/></svg>", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><defs><radialGradient id='g'><stop offset='0' stop-color='#2a3346'/><stop offset='1' stop-color='#05070a'/></radialGradient></defs><rect width='48' height='48' rx='10' fill='url(#g)'/><circle cx='24' cy='24' r='17' fill='none' stroke='#c0c8d6' stroke-width='1.5'/><path d='M24 3v10M24 35v10M3 24h10M35 24h10' stroke='#c0c8d6'/><path d='M28 8L15 27h8l-3 13 13-18h-8z' fill='#ffd45a'/></svg>"];
+function paint(){var st=document.getElementById('strategies');if(!st)return;var m=st.querySelector('article');
+[m,document.getElementById('wakerCard'),document.getElementById('strikeCard')].forEach(function(c,i){var p=c&&c.querySelector('img');if(!p)return;var u='data:image/svg+xml;utf8,'+encodeURIComponent(I[i]);if(p.getAttribute('src')!==u){p.classList.remove('lion-face-img');p.src=u}})}
+setInterval(paint,1000);paint()})();</script>
 </body>
 </html>
