@@ -682,7 +682,7 @@ public class MainActivity extends Activity {
         long now = System.currentTimeMillis();
         if (now - lastDiag < 6000) return;
         lastDiag = now;
-        // v18: debug message hidden
+        android.widget.Toast.makeText(this, "SHIBL: " + msg, android.widget.Toast.LENGTH_LONG).show();
     }
 
     private void readQuotexSnapshot(String url) {
