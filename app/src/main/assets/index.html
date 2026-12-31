@@ -2707,9 +2707,6 @@ function paint(){[[main,shield],[strike,bolt]].forEach(function(p){var i=p[0]&&p
 #shiblLine24,#shiblLine24.run{height:2px!important;box-shadow:none!important}
 </style>
 <style id="shibl-v26">
-#inBotPlatformBox{height:auto!important;min-height:0!important;flex:none!important}
-#inBotPlatformBox #qxPanel{position:static!important}
-#tradingPlatformSection{min-height:0!important;height:auto!important;padding-bottom:4px!important;margin-bottom:0!important}
 #tradingPlatformSection #globeStage{margin-top:0!important}
 #globeStage::after{content:"";position:absolute;top:0;bottom:0;width:30%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(46,229,157,.2),transparent);animation:v26sweep 2.4s linear infinite}
 #globeStage{position:relative;overflow:hidden}
@@ -2725,8 +2722,6 @@ function paint(){[[main,shield],[strike,bolt]].forEach(function(p){var i=p[0]&&p
 </style>
 <style id="shibl-v27">
 #qxEnter{display:none!important}
-#tradingPlatformSection #shiblTrio{display:none}
-html body #qxChart.empty27{height:60px!important;min-height:60px!important;flex-basis:60px!important}
 #preTradeBanner #shiblTrio{gap:6px}
 #shiblTrio .t26{cursor:pointer;padding:9px 3px;background:linear-gradient(#171c25,#05070a)}
 #shiblTrio .t26.up{background:linear-gradient(#0c3b25,#04120b);box-shadow:0 0 9px #00e67688}
@@ -2741,5 +2736,10 @@ html body #qxChart.empty27{height:60px!important;min-height:60px!important;flex-
 function paint(){var st=document.getElementById('strategies');if(!st)return;var m=st.querySelector('article');
 [m,document.getElementById('wakerCard'),document.getElementById('strikeCard')].forEach(function(c,i){var p=c&&c.querySelector('img');if(!p)return;var u='data:image/svg+xml;utf8,'+encodeURIComponent(I[i]);if(p.getAttribute('src')!==u){p.classList.remove('lion-face-img');p.src=u}})}
 setInterval(paint,1000);paint()})();</script>
+<style id="shibl-v28">
+html body #qxChart{flex:1 1 0!important;height:0!important;min-height:0!important}
+#platformWelcomeBox{display:none!important}
+#shiblTrio{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}
+</style>
 </body>
 </html>
