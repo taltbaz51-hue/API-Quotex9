@@ -2741,5 +2741,17 @@ html body #qxChart{flex:1 1 0!important;height:0!important;min-height:0!importan
 #platformWelcomeBox{display:none!important}
 #shiblTrio{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}
 </style>
+<button id="shiblLink" type="button" style="position:fixed;left:12px;right:12px;bottom:8px;z-index:9999;height:48px;border-radius:14px;border:2px solid #d9dee6;color:#fff;font-weight:800;font-size:17px;background:#1b2030">ربط المنصة</button>
+<style>body{padding-bottom:64px!important}</style>
+<script>
+(function(){
+var b=document.getElementById('shiblLink');
+function linked(){b.textContent='دخول إلى المنصة';b.style.background='linear-gradient(135deg,#0b7a43,#2ee58a 40%,#e8edf2 50%,#2ee58a 60%,#0b7a43)';b.style.textShadow='0 1px 3px #000';}
+try{if(localStorage.getItem('shiblLinked'))linked();}catch(e){}
+b.onclick=function(){if(window.ShiblHost&&window.ShiblHost.full)window.ShiblHost.full();};
+var old=window.onShiblQuotexSnapshot;
+window.onShiblQuotexSnapshot=function(raw){if(old)old(raw);try{if(JSON.parse(raw).balanceFound){localStorage.setItem('shiblLinked','1');linked();}}catch(e){}};
+})();
+</script>
 </body>
 </html>
