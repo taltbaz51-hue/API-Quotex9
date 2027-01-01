@@ -252,16 +252,36 @@ async def access_activate(data: AccessActivateRequest):
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
+import os, hmac, hashlib, time
+from fastapi import Request, Response, HTTPException, Depends
+from pydantic import BaseModel
 
-@app.post("/api/owner/auto-login")
-async def owner_auto_login(data: DeviceSessionRequest):
-    digest = _owner_device_digest(data.device_key)
-    bound = _owner_device_record()
-    if not bound or not hmac.compare_digest(digest, bound):
-        raise HTTPException(403, "not owner device")
-    token = __import__("secrets").token_urlsafe(48)
-    _OWNER_SESSIONS[token] = {"expires": int(time.time()) + 86400, "device_hash": digest}
-    return {"ok": True, "role": "owner", "owner_session": token}
+OWNER_CODE = os.environ["OWNER_CODE"]
+SECRET = os.environ["SECRET_KEY"].encode()
+AGE = 60 * 60 * 24 * 365  # سنة
+
+def sign(exp: str) -> str:
+    return hmac.new(SECRET, f"{exp}:{OWNER_CODE}".encode(), hashlib.sha256).hexdigest()
+
+class Login(BaseModel):
+    code: str
+
+@app.post("/api/owner/login")
+def owner_login(data: Login, response: Response):
+    if not hmac.compare_digest(data.code.encode(), OWNER_CODE.encode()):
+        time.sleep(2)
+        raise HTTPException(403, "الرمز غير صحيح")
+    exp = str(int(time.time()) + AGE)
+    response.set_cookie("owner", f"{exp}.{sign(exp)}", max_age=AGE,
+                        httponly=True, secure=True, samesite="strict")
+    return {"ok": True}
+
+def require_owner(request: Request):
+    exp, _, sig = request.cookies.get("owner", "").partition(".")
+    if not (exp.isdigit() and int(exp) > time.time()
+            and hmac.compare_digest(sig.encode(), sign(exp).encode())):
+        raise HTTPException(401, "سجّل الدخول")
+
 
 
 @app.post("/api/owner/resume")
