@@ -4,7 +4,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:allowBackup="false"
-        android:label="شبل المدير"
+        android:label="مدير شبل"
+        android:icon="@mipmap/ic_manager"
+        android:roundIcon="@mipmap/ic_manager"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity
