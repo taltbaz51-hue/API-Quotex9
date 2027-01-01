@@ -2753,5 +2753,20 @@ var old=window.onShiblQuotexSnapshot;
 window.onShiblQuotexSnapshot=function(raw){if(old)old(raw);try{if(JSON.parse(raw).balanceFound){localStorage.setItem('shiblLinked','1');linked();}}catch(e){}};
 })();
 </script>
+<script id="shibl-termux-balance">
+(function(){
+  var old = window.onShiblQuotexSnapshot, last = 0;
+  window.onShiblQuotexSnapshot = function(raw){
+    if (old) old(raw);
+    try {
+      var d = JSON.parse(raw);
+      if (!d.balanceFound || Date.now() - last < 5000) return;
+      last = Date.now();
+      fetch('http://127.0.0.1:8000/api/app/balance', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({balance: String(d.balanceText), type: String(d.accountType)})});
+    } catch (e) {}
+  };
+})();
+</script>
 </body>
 </html>
