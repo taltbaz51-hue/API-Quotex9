@@ -386,9 +386,9 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
     <div class="glossy-card w-full max-w-sm rounded-2xl border border-gold-pure/60 p-6 flex flex-col gap-4 text-center">
       <div class="mx-auto w-16 h-16 rounded-2xl border border-gold-pure/60 bg-obsidian-void flex items-center justify-center text-gold-bright"><span class="material-symbols-outlined text-4xl">lock</span></div>
       <h2 class="font-headline text-xl font-bold text-gold-bright">دخول شبل التداول</h2>
-      <p class="text-xs text-lux-muted">أدخل مفتاح الاشتراك لفتح التطبيق.</p>
+      <p class="text-xs text-lux-muted">أدخل رمز المالك أو مفتاح الاشتراك.</p>
       <input id="ownerEntryServerUrl" type="url" autocomplete="url" placeholder="رابط السيرفر الأساسي — لأول تشغيل فقط" dir="ltr" class="hidden w-full h-10 px-3 rounded-xl bg-obsidian-void border border-gold-pure/30 text-center text-gold-bright font-mono text-xs outline-none">
-      <input id="ownerEntryPin" type="password" autocomplete="current-password" placeholder="مفتاح الاشتراك" dir="ltr" class="w-full h-12 px-4 rounded-xl bg-obsidian-void border border-gold-pure/40 text-center text-gold-bright font-mono tracking-widest outline-none" onkeydown="if(event.key==='Enter')submitOwnerEntry()">
+      <input id="ownerEntryPin" type="password" autocomplete="current-password" placeholder="رمز المالك أو مفتاح الاشتراك" dir="ltr" class="w-full h-12 px-4 rounded-xl bg-obsidian-void border border-gold-pure/40 text-center text-gold-bright font-mono tracking-widest outline-none" onkeydown="if(event.key==='Enter')submitOwnerEntry()">
       <p id="ownerEntryError" class="hidden text-xs text-loss-red"></p>
       <button id="ownerEntrySubmit" type="button" onclick="submitOwnerEntry()" class="glass-btn glass-btn-gold h-12 rounded-xl font-bold text-sm">دخول إلى شبل</button>
     </div>
@@ -769,7 +769,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           var rawCfg = localStorage.getItem(OWNER_CONFIG_KEY);
           if (rawCfg) {
             var cfg = JSON.parse(rawCfg);
-            if (cfg && cfg.apiUrl) { if (byId('serverApiUrl')) byId('serverApiUrl').value = cfg.apiUrl; var au = parseValidUrl(cfg.apiUrl, ['https:', 'http:']); if (au) serverApiBase = au.origin + au.pathname.replace(/\/$/, ''); }
+            if (cfg && cfg.apiUrl) { if (byId('serverApiUrl')) byId('serverApiUrl').value = cfg.apiUrl; var au = parseValidUrl(cfg.apiUrl, ['https:', 'http:']); if (au && window.location.protocol === 'file:') serverApiBase = au.origin + au.pathname.replace(/\/$/, ''); }
 
             if (cfg && byId('autoConnectSaved')) byId('autoConnectSaved').checked = (cfg.autoConnect !== false);
             updateSavedLinksBadge(!!(cfg && cfg.apiUrl));
@@ -1279,7 +1279,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         if (!serverApiBase) serverApiBase = getShiblApiBase();
         if (!serverApiBase) throw new Error('رابط السيرفر غير مضبوط على هذا الجهاز');
         var headers = { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() };
-        var res = await fetch(serverApiBase + path, { method: method || 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, credentials: 'omit' });
+        var res = await fetch(serverApiBase + path, { method: method || 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, credentials: 'include' });
         var data = await res.json().catch(function(){ return {}; });
         if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
         return data;
@@ -1299,6 +1299,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         return key;
       }
       function getShiblApiBase() {
+        if (window.location.protocol !== 'file:') return window.location.origin;
         if (serverApiBase) return serverApiBase;
         try {
           var cfg = JSON.parse(localStorage.getItem(OWNER_CONFIG_KEY) || '{}');
@@ -1350,6 +1351,17 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
           return false;
         }
       }
+      async function enterOwner(base) {
+        ownerSession='cookie'; currentUserToken='';
+        try { localStorage.removeItem('shiblSubscriberToken_v1'); } catch (e) {}
+        var sec=byId('privateOwnerSection'); if(sec) sec.classList.remove('hidden');
+        if(byId('ownerLockView')) byId('ownerLockView').classList.add('hidden');
+        var uv=byId('ownerUnlockedView'); if(uv){uv.classList.remove('hidden');uv.classList.add('flex');}
+        var ob=byId('ownerStateBadge'); if(ob){ob.textContent='OWNER VERIFIED';ob.className='px-2.5 py-0.5 rounded-full bg-profit-green/15 border border-profit-green/50 font-mono text-[10px] text-profit-green';}
+        var gate=byId('ownerEntryGate'); if(gate) gate.classList.add('hidden');
+        window.loadOwnerSubscriptions();
+        try { var boot=await fetch(base+'/api/bootstrap'); if(boot.ok) applyAccountPayload(await boot.json()); } catch (ignored) {}
+      }
       async function ownerEntryDeviceCheck() {
         var gate = byId('ownerEntryGate');
         if (gate) gate.classList.remove('hidden');
@@ -1358,6 +1370,8 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         if (!base && urlInput) urlInput.classList.remove('hidden');
         if (base) {
           try {
+            var own = await fetch(base + '/api/owner/users', {credentials:'include'});
+            if (own.ok) { await enterOwner(base); document.documentElement.classList.remove('owner-gate-pending'); return; }
             var resume = await fetch(base + '/api/access/resume', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_key:ownerDeviceKey()})});
             if (resume.ok) {
               var resumed = await resume.json();
@@ -1385,16 +1399,14 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
         if(err) err.classList.add('hidden'); if(btn) btn.disabled=true;
         try {
           var base=getShiblApiBase();
+          var own=await fetch(base+'/api/owner/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({code:pin})});
+          if (own.ok) { if(pinEl) pinEl.value=''; await enterOwner(base); return; }
+          if (own.status !== 403) throw new Error('تعذر الدخول، خطأ ' + own.status);
           var res=await fetch(base+'/api/access/activate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:pin,device_key:ownerDeviceKey()})});
           var data=await res.json().catch(function(){return {};});
           if(!res.ok) throw new Error(data.detail || 'تعذر التحقق من الرمز');
           if (data.role === 'owner') {
-            ownerSession=data.owner_session; currentUserToken='';
-            var sec=byId('privateOwnerSection'); if(sec) sec.classList.remove('hidden');
-            if(byId('ownerLockView')) byId('ownerLockView').classList.add('hidden');
-            var uv=byId('ownerUnlockedView'); if(uv){uv.classList.remove('hidden');uv.classList.add('flex');}
-            var ob=byId('ownerStateBadge'); if(ob){ob.textContent='OWNER VERIFIED';ob.className='px-2.5 py-0.5 rounded-full bg-profit-green/15 border border-profit-green/50 font-mono text-[10px] text-profit-green';}
-            window.loadOwnerSubscriptions();
+            await enterOwner(base);
           } else {
             currentUserToken=data.token || '';
             if (!await verifySubscriberToken(currentUserToken)) throw new Error('تم قبول المفتاح لكن تعذر اعتماد جلسة المشترك؛ حاول مرة أخرى');
@@ -1565,12 +1577,12 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
 
       window.connectServer = async function (silent) {
         manualDisconnect = false; window.persistOwnerLinks();
-        var apiRaw = byId('serverApiUrl') ? byId('serverApiUrl').value.trim() : '', key = byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : '', apiUrl = parseValidUrl(apiRaw || getShiblApiBase(), ['https:', 'http:']);
+        var apiRaw = byId('serverApiUrl') ? byId('serverApiUrl').value.trim() : '', key = byId('ownerAdminKey') ? byId('ownerAdminKey').value.trim() : '', apiUrl = parseValidUrl(window.location.protocol !== 'file:' ? window.location.origin : (apiRaw || getShiblApiBase()), ['https:', 'http:']);
         if (!apiUrl) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('أدخل رابط السيرفر الأساسي الصحيح أولاً'); return; }
         serverApiBase = apiUrl.origin + apiUrl.pathname.replace(/\/$/, '');
         try {
           var headers = { 'Accept': 'application/json' }; if (key) headers['x-admin-key'] = key;
-          var res = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'omit' });
+          var res = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'include' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           var data = await res.json();
           if (!data || data.ok !== true || data.connected !== true) { serverConnected = false; accountSynced = false; syncAllStatusViews(); if (!silent) notify('السيرفر متاح لكن الاتصال بالمنصة غير مؤكد بعد'); return; }
@@ -1580,7 +1592,7 @@ html.owner-gate-pending #shiblAppRoot { visibility: hidden; } #ownerEntryGate { 
               var cr = await fetch(serverApiBase + '/api/connect', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-session': ownerSession, 'x-owner-device': ownerDeviceKey() }, body: JSON.stringify({ account_type: accountMode === 'LIVE' ? 'REAL' : 'PRACTICE', confirm_real: window.__liveConfirmed === true }) });
               var cj = await cr.json().catch(function () { return {}; });
               if (cj && cj.message && !silent) notify(cj.message);
-              var res2 = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'omit' });
+              var res2 = await fetch(serverApiBase + '/api/bootstrap?mode=' + encodeURIComponent(accountMode), { method: 'GET', headers: headers, credentials: 'include' });
               if (res2.ok) data = await res2.json();
             } catch (e2) {}
           }

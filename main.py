@@ -204,7 +204,20 @@ class LearningResultRequest(BaseModel):
     outcome: str
 
 
-async def current_user(authorization: str = Header(default="")):
+OWNER_UID = 999999999
+
+def is_owner(request: Request) -> bool:
+    try:
+        require_owner(request)
+        return True
+    except HTTPException:
+        return False
+
+async def current_user(request: Request, authorization: str = Header(default="")):
+    if is_owner(request):
+        current_uid.set(OWNER_UID)
+        qc.touch(OWNER_UID)
+        return {"id": OWNER_UID, "username": "owner", "role": "owner", "token": ""}
     scheme, _, token = authorization.partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(401, "سجل الدخول إلى حساب SHIBL أولاً")
@@ -266,7 +279,9 @@ def _owner_valid(token: str, device_key: str) -> bool:
         return False
     return hmac.compare_digest(digest, session.get("device_hash", ""))
 
-def require_admin(x_admin_key: str = Header(default=""), x_owner_session: str = Header(default=""), x_owner_device: str = Header(default="")):
+def require_admin(request: Request, x_admin_key: str = Header(default=""), x_owner_session: str = Header(default=""), x_owner_device: str = Header(default="")):
+    if is_owner(request):
+        return True
     if x_owner_session and _owner_valid(x_owner_session, x_owner_device):
         return True
     expected = os.getenv("SHIBL_ADMIN_KEY", "").strip()
@@ -286,38 +301,6 @@ async def access_activate(data: AccessActivateRequest):
         return {"ok": True, "role": "user", **result}
     except ValueError as exc:
         raise HTTPException(400, str(exc))
-
-import os, hmac, hashlib, time
-from fastapi import Request, Response, HTTPException, Depends
-from pydantic import BaseModel
-
-OWNER_CODE = os.environ["OWNER_CODE"]
-SECRET = os.environ["SECRET_KEY"].encode()
-AGE = 60 * 60 * 24 * 365  # سنة
-
-def sign(exp: str) -> str:
-    return hmac.new(SECRET, f"{exp}:{OWNER_CODE}".encode(), hashlib.sha256).hexdigest()
-
-class Login(BaseModel):
-    code: str
-
-@app.post("/api/owner/login")
-def owner_login(data: Login, response: Response):
-    if not hmac.compare_digest(data.code.encode(), OWNER_CODE.encode()):
-        time.sleep(2)
-        raise HTTPException(403, "الرمز غير صحيح")
-    exp = str(int(time.time()) + AGE)
-    response.set_cookie("owner", f"{exp}.{sign(exp)}", max_age=AGE,
-                        httponly=True, secure=True, samesite="strict")
-    return {"ok": True}
-
-def require_owner(request: Request):
-    exp, _, sig = request.cookies.get("owner", "").partition(".")
-    if not (exp.isdigit() and int(exp) > time.time()
-            and hmac.compare_digest(sig.encode(), sign(exp).encode())):
-        raise HTTPException(401, "سجّل الدخول")
-
-
 
 @app.post("/api/owner/resume")
 async def owner_resume(data: OwnerResumeRequest):
@@ -349,37 +332,6 @@ async def access_resume(data: DeviceSessionRequest):
         raise
     except Exception:
         raise HTTPException(400, "تعذر استعادة الاشتراك")
-
-@app.post("/api/owner/login")
-async def owner_login(data: OwnerLoginRequest):
-    device_digest = _owner_device_digest(data.device_key)
-    bound_device = _owner_device_record()
-    if bound_device and not hmac.compare_digest(device_digest, bound_device):
-        raise HTTPException(403, "هذا الهاتف غير معتمد كجهاز المالك")
-    now = int(time.time())
-    attempts = [x for x in _OWNER_FAILURES.get("global", []) if now - x < 900]
-    if len(attempts) >= 8:
-        raise HTTPException(429, "محاولات كثيرة؛ حاول بعد 15 دقيقة")
-    try:
-        salt_hex, expected = _owner_pin_record().split(":", 1)
-        actual = _owner_pin_hash(data.pin, bytes.fromhex(salt_hex))
-        valid = hmac.compare_digest(actual, expected)
-    except Exception:
-        valid = False
-    if not valid:
-        attempts.append(now); _OWNER_FAILURES["global"] = attempts
-        raise HTTPException(401, "رمز المالك غير صحيح")
-    _OWNER_FAILURES["global"] = []
-    if not bound_device:
-        user_store.set_owner_config("owner_device_hash", device_digest)
-    token = __import__("secrets").token_urlsafe(48)
-    _OWNER_SESSIONS[token] = {"expires": now + 3600, "device_hash": device_digest}
-    return {"ok": True, "owner_session": token, "expires_in": 3600}
-
-@app.post("/api/owner/logout", dependencies=[Depends(require_admin)])
-async def owner_logout(x_owner_session: str = Header(default="")):
-    _OWNER_SESSIONS.pop(x_owner_session, None)
-    return {"ok": True}
 
 @app.post("/api/owner/pin")
 async def owner_change_pin(data: OwnerPinChangeRequest, _: bool = Depends(require_admin)):
@@ -905,7 +857,7 @@ def normalize_mode_name(value: str) -> str:
 
 
 @app.get("/api/bootstrap")
-async def bootstrap(mode: str = "DEMO", authorization: str = Header(default="")):
+async def bootstrap(request: Request, mode: str = "DEMO", authorization: str = Header(default="")):
     """Legacy UI compatibility: confirms server only, never account login."""
     requested = mode.strip().upper()
     if requested not in ("DEMO", "PRACTICE", "LIVE", "REAL"):
@@ -914,6 +866,9 @@ async def bootstrap(mode: str = "DEMO", authorization: str = Header(default=""))
     if user:
         current_uid.set(user["id"])
         qc.touch(user["id"])
+    elif is_owner(request):
+        current_uid.set(OWNER_UID)
+        qc.touch(OWNER_UID)
     if bridge_enabled():
         st = connection_status()
         payload = {
