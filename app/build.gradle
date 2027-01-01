@@ -11,8 +11,8 @@ android {
         applicationId 'com.shibl.trading'
         minSdk 23
         targetSdk 35
-        versionCode 15
-        versionName '0.3.6-r7'
+        versionCode 16
+        versionName '0.3.6-r8'
     }
 
     buildTypes {
