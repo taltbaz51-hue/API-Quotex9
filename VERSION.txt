@@ -1,0 +1,4 @@
+SHIBL TRADING
+Version: 32
+Base: shibl-fix31.zip
+Integration: compatible visual stylesheet recovered from supplied ai_studio_code source. Existing v31 HTML structure, main.py, quotex_client.py, and complete JavaScript retained. The supplied design source was truncated mid-function, so its incomplete JavaScript and replacement markup were not imported.
