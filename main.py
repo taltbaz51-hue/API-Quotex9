@@ -97,6 +97,41 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+import os, hmac, hashlib, time
+from fastapi import Request, Response, HTTPException, Depends
+from pydantic import BaseModel
+
+OWNER_CODE = os.environ["OWNER_CODE"]
+SECRET = os.environ["SECRET_KEY"].encode()
+AGE = 60 * 60 * 24 * 365
+
+def sign(exp: str) -> str:
+    return hmac.new(SECRET, f"{exp}:{OWNER_CODE}".encode(), hashlib.sha256).hexdigest()
+
+class Login(BaseModel):
+    code: str
+
+def require_owner(request: Request):
+    exp, _, sig = request.cookies.get("owner", "").partition(".")
+    if not (exp.isdigit() and int(exp) > time.time()
+            and hmac.compare_digest(sig.encode(), sign(exp).encode())):
+        raise HTTPException(401, "سجّل الدخول")
+
+@app.post("/api/owner/login")
+def owner_login(data: Login, response: Response):
+    if not hmac.compare_digest(data.code.encode(), OWNER_CODE.encode()):
+        time.sleep(2)
+        raise HTTPException(403, "الرمز غير صحيح")
+    exp = str(int(time.time()) + AGE)
+    response.set_cookie("owner", f"{exp}.{sign(exp)}", max_age=AGE,
+                        httponly=True, secure=True, samesite="strict")
+    return {"ok": True}
+
+@app.post("/api/owner/logout")
+def owner_logout(response: Response):
+    response.delete_cookie("owner", secure=True, httponly=True, samesite="strict")
+    return {"ok": True}
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
